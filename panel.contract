@@ -29,6 +29,8 @@ component AttachmentPanel
     mode: string
     activeSheet: string
     closing: bool
+    showGlass: bool
+    sheetBarReady: bool
     blurPulse: bool
     reducedMotion: bool
     panelLeft: number
@@ -71,7 +73,7 @@ component AttachmentPanel
   derive isPhotos = mode == "photos" and not closing
   derive isCamera = mode == "camera" and not closing
   derive isWell = mode == "closed" or mode == "well" or closing
-  derive showSheetControls = (isPhotos or isCamera) and not closing
+  derive showSheetControls = (isPhotos or isCamera) and sheetBarReady and not closing
   derive selectedCount = selectedIds.length
   derive hasSelection = selectedCount > 0
   derive cellSlot = (sheetTargetW - 3) / 3
@@ -90,7 +92,7 @@ component AttachmentPanel
       // Morphing panel container: carries layoutOffset (x/y) for all layers while Layers 1 & 2 carry layoutResize (w/h).
       box testId="panel-shell" position="absolute" left=panelLeft top=panelTop width=panelWidth height=panelHeight pointer-events=(closing or mode == "closed" ? "none" : "auto") overflow="visible" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
         // Layer 1: Liquid Glass panel material. Carries its own layout transition so Surface.sizeMaterial() resizes the live UIGlassEffect every frame.
-        box position="absolute" inset=0 border-radius=panelRadius backgroundMaterial="glass" -exact-glass-tint="glass.panel" glassInteractive=true pointer-events="none" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
+        box position="absolute" inset=0 border-radius=panelRadius backgroundMaterial=(showGlass ? "glass" : "none") -exact-glass-tint="glass.panel" glassInteractive=true pointer-events="none" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
 
         // Layer 2: Clipped interior. Carries its own layout transition so Surface.clipSurface() resizes the rounded clip mask in lockstep with Layer 1.
         box position="absolute" inset=0 border-radius=panelRadius overflow="hidden" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))

@@ -4,7 +4,7 @@ test "attachment menu opens, selects photos, flies them into composer, and sends
   expect tree has "composer-bar"
   expect tree has "plus-btn"
   tap "plus-btn"
-  clock +60
+  clock +70
   clock settle
   expect state panelMode == "menu"
   expect tree has "menu-camera"
@@ -15,7 +15,7 @@ test "attachment menu opens, selects photos, flies them into composer, and sends
 
   tap "menu-photos"
   clock data
-  clock +80
+  clock +120
   clock settle
   expect state panelMode == "photos"
   expect tree has "photo-grid"
@@ -52,13 +52,13 @@ test "camera sheet unfolds options, toggles flip and flash, and captures into co
   prefer extension camera.picture={"path":"assets/photos/sample-01.jpg"}
   clock data
   tap "plus-btn"
-  clock +60
+  clock +70
   clock settle
   expect state panelMode == "menu"
 
   tap "menu-camera"
   clock data
-  clock +80
+  clock +120
   clock settle
   expect state panelMode == "camera"
   expect tree has "camera-sheet"
@@ -79,7 +79,7 @@ test "camera sheet unfolds options, toggles flip and flash, and captures into co
 
   tap "menu-camera"
   clock data
-  clock +80
+  clock +120
   clock settle
   tap "camera-shutter"
   clock data

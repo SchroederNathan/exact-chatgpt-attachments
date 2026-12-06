@@ -48,6 +48,9 @@ component App
   state panelMode = "closed"
   state activeSheet = "photos"
   state panelClosing = false
+  state panelGlassHidden = false
+  state sheetBarReady = false
+  state sheetBarPending = false
   state plusHidden = false
   state plusLeadPending = false
   state plusReturnPending = false
@@ -172,7 +175,7 @@ component App
   derive isFlying = panelClosing and (liftedIds.length > 0 or camLifted)
   derive displayedAttachments = attachments.length > 0 ? attachments : retainedAttachments
 
-  // Tasks for + lead-in/return, spring expansion from + circle, blur pulse, strip retention, and close settlement
+  // Tasks for + lead-in/return, spring expansion from + circle, sheet bar reveal, blur pulse, strip retention, and close settlement
   task leadOpen when plusLeadPending
     after(30, mountWell)
 
@@ -180,13 +183,22 @@ component App
     after(30, returnPlus)
 
   task expandWell when openingWell
-    after(20, arriveMenu)
+    after(28, arriveMenu)
+
+  task revealBar when sheetBarPending
+    after(100, showSheetBar)
 
   task clearBlur when blurPulse
     after(60, endBlur)
 
-  task closeSettle when panelClosing
+  task hideClosingGlass when panelClosing and not panelGlassHidden
+    after(260, hidePanelGlass)
+
+  task closeSettleFlight when panelClosing and isFlying
     after(380, finishClose)
+
+  task closeSettleDismiss when panelClosing and not isFlying
+    after(275, finishClose)
 
   task clearRetained when clearingStrip
     after(340, finishStripClose)
@@ -218,7 +230,7 @@ component App
   action onPlusPress
     if panelMode == "closed" and not plusLeadPending
       let btn = frame("plus-btn")
-      if btn.width > 0
+      if btn.width > 0 and btn.y > 100
         anchorX = round(btn.x + btn.width / 2)
         anchorY = round(btn.y + btn.height / 2)
         composerLeft = round(btn.x - 6)
@@ -235,6 +247,9 @@ component App
       haptic("impact-light")
       if photoStatus.available and photoStatus.state == "granted" and not useDemoPhotos
         photosRequested = true
+      panelGlassHidden = false
+      sheetBarReady = false
+      sheetBarPending = false
       plusReturnPending = false
       plusHidden = true
       if reducedMotion
@@ -251,6 +266,7 @@ component App
       plusLeadPending = false
       panelMode = "well"
       panelClosing = false
+      panelGlassHidden = false
       blurPulse = true
       openingWell = true
       showPopover("attachment-sheet", source="composer-bar")
@@ -264,6 +280,15 @@ component App
       openingWell = false
       panelMode = "menu"
 
+  action showSheetBar
+    if sheetBarPending and (panelMode == "photos" or panelMode == "camera") and not panelClosing
+      sheetBarPending = false
+      sheetBarReady = true
+
+  action hidePanelGlass
+    if panelClosing
+      panelGlassHidden = true
+
   action endBlur
     blurPulse = false
 
@@ -275,6 +300,8 @@ component App
   action dismissPanel
     plusLeadPending = false
     openingWell = false
+    sheetBarReady = false
+    sheetBarPending = false
     camOptionsOpen = false
     selectedIds = []
     if cameraTrack != ""
@@ -285,11 +312,15 @@ component App
         finishClose()
       else
         panelClosing = true
+        panelGlassHidden = false
         blurPulse = true
         plusReturnPending = true
 
   action finishClose
     panelClosing = false
+    panelGlassHidden = false
+    sheetBarReady = false
+    sheetBarPending = false
     panelMode = "closed"
     openingWell = false
     plusLeadPending = false
@@ -310,6 +341,9 @@ component App
       plusHidden = false
       openingWell = false
       panelClosing = false
+      panelGlassHidden = false
+      sheetBarReady = false
+      sheetBarPending = false
       panelMode = "closed"
       blurPulse = false
       camOptionsOpen = false
@@ -327,14 +361,25 @@ component App
       photosRequested = true
       blurPulse = true
       camOptionsOpen = false
+      if reducedMotion
+        sheetBarReady = true
+        sheetBarPending = false
+      else
+        sheetBarReady = false
+        sheetBarPending = true
     else if kind == "camera"
       activeSheet = "camera"
       panelMode = "camera"
       blurPulse = true
       camOptionsOpen = false
       camLifted = false
-      if camStatus.available and camStatus.state != "denied" and cameraTrack == ""
-        cameraUnavailable = false
+      if reducedMotion
+        sheetBarReady = true
+        sheetBarPending = false
+      else
+        sheetBarReady = false
+        sheetBarPending = true
+      if camStatus.available and camStatus.state != "denied" and cameraTrack == "" and not cameraUnavailable
         send camOpened = getUserMedia(video=true)
       else if not camStatus.available
         cameraUnavailable = true
@@ -356,6 +401,8 @@ component App
   action onBackToMenu
     selectedIds = []
     camOptionsOpen = false
+    sheetBarReady = false
+    sheetBarPending = false
     if cameraTrack != ""
       send camStopped = stopTrack(track=cameraTrack)
       cameraTrack = ""
@@ -381,10 +428,13 @@ component App
       retainedAttachments = next
       clearingStrip = false
       selectedIds = []
+      sheetBarReady = false
+      sheetBarPending = false
       if reducedMotion
         finishClose()
       else
         panelClosing = true
+        panelGlassHidden = false
         blurPulse = true
         plusReturnPending = true
 
@@ -403,10 +453,13 @@ component App
       clearingStrip = false
       camCaptureSeq = camCaptureSeq + 1
       camOptionsOpen = false
+      sheetBarReady = false
+      sheetBarPending = false
       if reducedMotion
         finishClose()
       else
         panelClosing = true
+        panelGlassHidden = false
         blurPulse = true
         plusReturnPending = true
 
@@ -422,6 +475,8 @@ component App
         clearingStrip = false
         camCaptureSeq = camCaptureSeq + 1
         camOptionsOpen = false
+        sheetBarReady = false
+        sheetBarPending = false
         if cameraTrack != ""
           send camStopped = stopTrack(track=cameraTrack)
           cameraTrack = ""
@@ -429,6 +484,7 @@ component App
           finishClose()
         else
           panelClosing = true
+          panelGlassHidden = false
           blurPulse = true
           plusReturnPending = true
       case none
@@ -538,4 +594,4 @@ component App
             ComposerBar(draft=draft, attachments=displayedAttachments, stripOpen=(attachments.length > 0), plusHidden=plusHidden, isFlying=isFlying, isWide=isWide, hasMessages=(messages.length > 0), reducedMotion=reducedMotion, onDraftChange=editDraft, onPlusPress=onPlusPress, onRemoveAttachment=removeAttachment, onSend=sendNow, onPickSuggestion=pickSuggestion)
 
           // Single continuous morphing Liquid Glass attachment popover (over-keyboard on iOS)
-          AttachmentPanel(mode=panelMode, activeSheet=activeSheet, closing=panelClosing, blurPulse=blurPulse, reducedMotion=reducedMotion, panelLeft=panelLeft, panelTop=panelTop, panelWidth=panelWidth, panelHeight=panelHeight, panelRadius=panelRadius, menuWidth=menuWidth, menuHeight=menuHeight, sheetTargetLeft=sheetTargetLeft, sheetTargetTop=sheetTargetTop, sheetTargetW=sheetTargetW, sheetTargetH=sheetTargetH, photos=activePhotos, photosStatus=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cameraTrack=cameraTrack, cameraStatus=camStatus.state, cameraUnavailable=isCameraFallback, camFacing=camFacing, camFlash=camFlash, camOptionsOpen=camOptionsOpen, camCaptureSeq=camCaptureSeq, camLifted=camLifted, simPreviewSrc=simPreviewSrc, onTogglePopover=onPopoverToggle, onDismiss=dismissPanel, onSelectMenu=onSelectMenu, onBackToMenu=onBackToMenu, onTogglePhoto=togglePhoto, onConfirmPhotos=confirmPhotos, onOpenSettings=openSystemSettings, onUseDemoPhotos=enableDemoPhotos, onCapture=onCapture, onToggleCamOptions=toggleCamOptions, onFlipCamera=flipCamera, onToggleFlash=toggleFlash)
+          AttachmentPanel(mode=panelMode, activeSheet=activeSheet, closing=panelClosing, showGlass=(not panelGlassHidden), sheetBarReady=sheetBarReady, blurPulse=blurPulse, reducedMotion=reducedMotion, panelLeft=panelLeft, panelTop=panelTop, panelWidth=panelWidth, panelHeight=panelHeight, panelRadius=panelRadius, menuWidth=menuWidth, menuHeight=menuHeight, sheetTargetLeft=sheetTargetLeft, sheetTargetTop=sheetTargetTop, sheetTargetW=sheetTargetW, sheetTargetH=sheetTargetH, photos=activePhotos, photosStatus=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cameraTrack=cameraTrack, cameraStatus=camStatus.state, cameraUnavailable=isCameraFallback, camFacing=camFacing, camFlash=camFlash, camOptionsOpen=camOptionsOpen, camCaptureSeq=camCaptureSeq, camLifted=camLifted, simPreviewSrc=simPreviewSrc, onTogglePopover=onPopoverToggle, onDismiss=dismissPanel, onSelectMenu=onSelectMenu, onBackToMenu=onBackToMenu, onTogglePhoto=togglePhoto, onConfirmPhotos=confirmPhotos, onOpenSettings=openSystemSettings, onUseDemoPhotos=enableDemoPhotos, onCapture=onCapture, onToggleCamOptions=toggleCamOptions, onFlipCamera=flipCamera, onToggleFlash=toggleFlash)
