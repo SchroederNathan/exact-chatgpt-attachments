@@ -130,28 +130,29 @@ component App
   derive paneMaxWidth = isBookFold ? max(280, viewport.width - paneMinX - 12) : max(280, viewport.width - 24)
 
   // Menu rect: 280 x 354, radius 46 (matches rnmotion.dev on iPhone and Duo reference frame top=98 on unfolded landscape)
+  derive laptopTopLimit = max(320, round(fullHeight / 2) - 24)
   derive menuWidth = min(280, paneMaxWidth)
-  derive menuHeight = 354
+  derive menuHeight = isLaptopFold ? min(354, max(280, laptopTopLimit - 68)) : 354
   derive menuLeft = paneMinX
   derive rawMenuTop = effAnchorY + 7 - 177
-  derive menuTop = isLandscapeWide ? clampNum(98, 64, max(64, fullHeight - menuHeight - 120)) : (isShortLandscape ? clampNum(round((fullHeight - menuHeight) / 2), 16, max(16, fullHeight - menuHeight - 16)) : clampNum(rawMenuTop, 56, max(56, fullHeight - menuHeight - 12)))
+  derive menuTop = isLandscapeWide ? clampNum(98, 64, max(64, fullHeight - menuHeight - 120)) : (isLaptopFold ? 56 : (isShortLandscape ? clampNum(round((fullHeight - menuHeight) / 2), 16, max(16, fullHeight - menuHeight - 16)) : clampNum(rawMenuTop, 56, max(56, fullHeight - menuHeight - 12))))
 
   // Photos grid rect: compact iPhone full-bleed minus 12pt gutters; Duo unfolded centered 418x558 floating sheet
   derive compactPhotosWidth = viewport.width > 500 ? min(440, viewport.width - 24) : max(280, viewport.width - 24)
   derive compactPhotosLeft = viewport.width > 500 ? round((viewport.width - compactPhotosWidth) / 2) : 12
-  derive compactPhotosTop = isShortLandscape ? 16 : min(menuTop, max(56, fullHeight - 534))
-  derive compactPhotosHeight = isShortLandscape ? max(300, fullHeight - 32) : max(354, fullHeight - compactPhotosTop - 12)
+  derive compactPhotosTop = isLaptopFold ? 56 : (isShortLandscape ? 16 : min(menuTop, max(56, fullHeight - 534)))
+  derive compactPhotosHeight = isLaptopFold ? max(280, min(390, laptopTopLimit - 56)) : (isShortLandscape ? max(300, fullHeight - 32) : max(354, fullHeight - compactPhotosTop - 12))
 
   derive photosWidth = isWide ? min(418, paneMaxWidth) : compactPhotosWidth
   derive photosHeight = isWide ? min(558, max(360, fullHeight - 96)) : compactPhotosHeight
   derive photosLeft = isBookFold ? paneMinX : (isWide ? round((viewport.width - photosWidth) / 2) : compactPhotosLeft)
   derive photosTop = isWide ? clampNum(fullHeight - photosHeight - 14, 56, max(56, fullHeight - photosHeight - 12)) : compactPhotosTop
 
-  // Camera sheet rect: compact iPhone matches grid footprint; Duo unfolded / short landscape uses crisp 3:4 portrait 315x420 card
-  derive cameraWidth = (isLandscapeWide or isShortLandscape) ? min(315, paneMaxWidth) : photosWidth
-  derive cameraHeight = isLandscapeWide ? min(420, max(320, fullHeight - 120)) : (isShortLandscape ? max(300, min(420, fullHeight - 32)) : photosHeight)
-  derive cameraLeft = isBookFold ? paneMinX : (isLandscapeWide ? clampNum(effComposerLeft - 36, 12, max(12, viewport.width - cameraWidth - 12)) : (isShortLandscape ? round((viewport.width - cameraWidth) / 2) : photosLeft))
-  derive cameraTop = isLandscapeWide ? clampNum(round((fullHeight - cameraHeight) / 2) + 18, 56, max(56, fullHeight - cameraHeight - 20)) : (isShortLandscape ? round((fullHeight - cameraHeight) / 2) : photosTop)
+  // Camera sheet rect: compact iPhone matches grid footprint; Duo unfolded / short landscape / laptop fold uses crisp 3:4 portrait card
+  derive cameraWidth = (isLandscapeWide or isShortLandscape or isLaptopFold) ? min(315, paneMaxWidth) : photosWidth
+  derive cameraHeight = isLandscapeWide ? min(420, max(320, fullHeight - 120)) : (isLaptopFold ? max(280, min(390, laptopTopLimit - 56)) : (isShortLandscape ? max(300, min(420, fullHeight - 32)) : photosHeight))
+  derive cameraLeft = isBookFold ? paneMinX : (isLandscapeWide ? clampNum(effComposerLeft - 36, 12, max(12, viewport.width - cameraWidth - 12)) : ((isShortLandscape or isLaptopFold) ? round((viewport.width - cameraWidth) / 2) : photosLeft))
+  derive cameraTop = isLandscapeWide ? clampNum(round((fullHeight - cameraHeight) / 2) + 18, 56, max(56, fullHeight - cameraHeight - 20)) : (isLaptopFold ? 56 : (isShortLandscape ? round((fullHeight - cameraHeight) / 2) : photosTop))
 
   derive isWellState = panelMode == "well" or panelClosing
   derive panelWidth = isWellState ? 34 : (panelMode == "photos" ? photosWidth : (panelMode == "camera" ? cameraWidth : menuWidth))
