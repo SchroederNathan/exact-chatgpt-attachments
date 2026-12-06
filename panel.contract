@@ -74,7 +74,9 @@ component AttachmentPanel
       box position="absolute" inset=0 border-radius=panelRadius backgroundMaterial="glass" -exact-glass-tint="glass.panel" glassInteractive=true pointer-events="none"
 
       // Layer 2: Clipped interior carrying the menu, photo grid, and camera viewfinder.
-      column position="absolute" inset=0 border-radius=panelRadius overflow="hidden" opacity=contentOpacity filter=(blurPulse and not reducedMotion ? "blur(7px)" : "blur(0px)") transition=(reducedMotion ? "none" : "opacity 150ms ease-out, filter 160ms ease-out")
+      // Never applies CSS `filter` to the live subtree (which forces rasterization and hides live views);
+      // instead uses a lightweight blur-veil sibling on top during transitions, matching rnmotion.dev.
+      column position="absolute" inset=0 border-radius=panelRadius overflow="hidden" opacity=contentOpacity transition=(reducedMotion ? "none" : "opacity 150ms ease-out")
         // Menu layer (5 rows, 66pt each, 12pt vertical padding = 354pt total)
         column position="absolute" left=0 top=0 width="100%" height="100%" padding-top=12 padding-bottom=12 box-sizing="border-box" opacity=(isMenu ? 1 : 0) pointer-events=(menuInteractive ? "auto" : "none") inert=(not menuInteractive) transition=(reducedMotion ? "none" : "opacity 150ms ease-out") testId="attachment-menu"
           MenuRow(icon="symbol:icon.camera", label="Camera", onPress=onSelectMenu("camera"), testId="menu-camera")
@@ -89,6 +91,9 @@ component AttachmentPanel
             PhotoGridSheet(photos=photos, status=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cellSlot=cellSlot, reducedMotion=reducedMotion, onTogglePhoto=onTogglePhoto, onOpenSettings=onOpenSettings, onUseDemoPhotos=onUseDemoPhotos)
           else
             CameraViewfinderSheet(cameraTrack=cameraTrack, cameraStatus=cameraStatus, cameraUnavailable=cameraUnavailable, facing=camFacing, flash=camFlash, captureSeq=camCaptureSeq, lifted=camLifted, simPreviewSrc=simPreviewSrc, reducedMotion=reducedMotion, onOpenSettings=onOpenSettings)
+
+        // Transition softening veil (matches AttachmentPanel's blur pulse without rasterizing live views)
+        box position="absolute" inset=0 background-color="color.photo-fill" opacity=(blurPulse and not reducedMotion ? 0.35 : 0) pointer-events="none" transition=(reducedMotion ? "none" : "opacity 160ms ease-out")
 
       // Layer 3: Floating Liquid Glass controls outside the clipped container so glass rim & press bulge never clip.
       if showSheetControls

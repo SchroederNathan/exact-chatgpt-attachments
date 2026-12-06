@@ -62,13 +62,13 @@ component ComposerBar
                     image "symbol:icon.close" width=10 height=10 aria-hidden=true
 
         // Composer input row (48pt tall, matching rnmotion.dev COMPOSER constants).
-        row height=48 align-items="center" padding-left=10 padding-right=9 gap=8
-          // Glass + anchor button: glassBody != nil enables KeysCoverIOS over-keyboard content popover.
-          button id="plus-btn" appearance="none" press=onPlusPress retainFocus=true -exact-press-haptic="impact-light" aria-label="Add attachment" testId="plus-btn" width=34 height=34 border-radius=17 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
+        row height=48 align-items="center" padding-left=12 padding-right=9 gap=8
+          // Clean bare + inside the glass composer bar; composer-bar itself serves as the glass popover source for KeysCoverIOS.
+          button id="plus-btn" appearance="none" press=onPlusPress retainFocus=true -exact-press-haptic="impact-light" aria-label="Add attachment" testId="plus-btn" width=32 height=32 border-radius=16 background-color="transparent" display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
             box display="flex" align-items="center" justify-content="center" opacity=(panelOpen ? 0 : 1) translate=(panelOpen ? "16px 0px" : "0px 0px") transition=(reducedMotion ? "none" : "translate -exact-spring(320, 28, 1), opacity 140ms ease-out")
               image "symbol:icon.plus" width=20 height=20 aria-hidden=true
 
-          input id="composer-input" appearance="none" value=draft input=onDraftChange submit=onSend autofocus=true placeholder="Ask ChatGPT" aria-label="Ask ChatGPT" testId="composer-input" flex=1 min-width=0 height=44 font-size=17 color="color.text" border="none" background-color="transparent"
+          input id="composer-input" appearance="none" value=draft input=onDraftChange submit=onSend autofocus=true placeholder="Ask ChatGPT" aria-label="Ask ChatGPT" testId="composer-input" flex=1 min-width=0 height=44 font-size="min(1.0625rem, 20px)" color="color.text" border="none" background-color="transparent" outline="none"
 
           button appearance="none" press=onPickSuggestion("Describe the attached photo") retainFocus=true aria-label="Dictate" testId="mic-btn" width=34 height=34 border-radius=17 display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
             image "symbol:icon.mic" width=20 height=20 aria-hidden=true

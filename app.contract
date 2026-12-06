@@ -50,6 +50,7 @@ component App
   state openingWell = false
   state blurPulse = false
   state useDemoPhotos = false
+  state photosRequested = false
 
   // Measured + button anchor captured right before opening
   state anchorX = 41
@@ -69,8 +70,8 @@ component App
   state camLifted = false
   state cameraUnavailable = false
 
-  // Query device photo library once the user asks for Photos (or if already granted)
-  derive wantsLibrary = photoStatus.available and not useDemoPhotos and (photoStatus.state == "granted" or activeSheet == "photos" and panelMode == "photos")
+  // Query device photo library only after the user explicitly opens Photos (avoids cold-launch person-required error)
+  derive wantsLibrary = photoStatus.available and not useDemoPhotos and photosRequested
   resource library = photoAssets(limit=60) when wantsLibrary as shape PhotoAssetList else empty()
 
   resource messages = loadMessages(activeChatId) as shape MessageItem[] else empty()
@@ -87,7 +88,8 @@ component App
   derive isWide = isBookFold or (not isLaptopFold and viewport.width >= 600)
   derive showSidebar = isWide and sidebarOpen
   derive reducedMotion = viewport.prefersReducedMotion
-  derive fullHeight = viewport.height + viewport.keyboardHeight
+  // On iOS exactViewport().height is already the full window height (keyboardHeight is its bottom overlap).
+  derive fullHeight = viewport.height
   derive isLandscapeWide = isWide and fullHeight < 760
 
   derive safeTop = "max(env(-exact-safe-area-corners-inset-top), var(--exact-safe-area-inset-top))"
@@ -189,7 +191,7 @@ component App
       if reducedMotion
         panelMode = "menu"
         panelClosing = false
-        showPopover("attachment-sheet", source="plus-btn")
+        showPopover("attachment-sheet", source="composer-bar")
       else
         plusLeadPending = true
     else
@@ -202,7 +204,7 @@ component App
       panelClosing = false
       blurPulse = true
       openingWell = true
-      showPopover("attachment-sheet", source="plus-btn")
+      showPopover("attachment-sheet", source="composer-bar")
 
   action arriveMenu
     if openingWell and panelMode == "well"
@@ -259,6 +261,7 @@ component App
     if kind == "photos"
       activeSheet = "photos"
       panelMode = "photos"
+      photosRequested = true
       blurPulse = true
       camOptionsOpen = false
     else if kind == "camera"
