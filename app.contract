@@ -52,10 +52,13 @@ component App
   state useDemoPhotos = false
   state photosRequested = false
 
-  // Measured + button anchor captured right before opening
+  // Measured + button anchor captured right before opening (invalidated on fold/rotate/keyboard change)
   state anchorX = 41
   state anchorY = 500
   state composerLeft = 12
+  state anchorViewportW = 0
+  state anchorViewportH = 0
+  state anchorKeyboardH = -1
 
   // Photos grid selection & active flight cut
   state selectedIds: string[] = []
@@ -85,19 +88,20 @@ component App
   // Adaptive layout geometry for standard iPhone, Duo folded, Duo unfolded, book fold, and laptop fold
   derive isBookFold = viewport.horizontalViewportSegments == 2
   derive isLaptopFold = viewport.verticalViewportSegments == 2
-  derive isWide = isBookFold or (not isLaptopFold and viewport.width >= 600)
+  derive isWide = isBookFold or (not isLaptopFold and viewport.width >= 700)
   derive showSidebar = isWide and sidebarOpen
   derive reducedMotion = viewport.prefersReducedMotion
   // On iOS exactViewport().height is already the full window height (keyboardHeight is its bottom overlap).
   derive fullHeight = viewport.height
   derive isLandscapeWide = isWide and fullHeight < 760
+  derive isShortLandscape = not isWide and fullHeight < 520
 
   derive safeTop = "max(env(-exact-safe-area-corners-inset-top), var(--exact-safe-area-inset-top))"
   derive safeRight = "max(env(-exact-safe-area-corners-inset-right), var(--exact-safe-area-inset-right))"
   derive safeLeft = "max(env(-exact-safe-area-corners-inset-left), var(--exact-safe-area-inset-left))"
   derive safeBottom = viewport.keyboardHeight > 0 ? "12px" : "max(12px, var(--exact-safe-area-inset-bottom))"
 
-  derive sidebarWidth = isBookFold ? "env(viewport-segment-width 0 0)" : "288px"
+  derive sidebarWidth = isBookFold ? "env(viewport-segment-width 0 0)" : "308px"
   derive chatLeftPad = isBookFold ? "20px" : "0px"
   derive sidebarRightPad = isBookFold ? "20px" : "0px"
 
@@ -111,35 +115,50 @@ component App
   derive simIdx = (camCaptureSeq + (camFacing == "user" ? 6 : 0)) % max(1, samples.length)
   derive simPreviewSrc = match samples.at(simIdx) { case some(p) => p.src, case none => "assets/photos/sample-01.jpg" }
 
+  // Live fallback anchor whenever viewport dimensions or keyboard height change (e.g., fold/rotate while sheet is open)
+  derive anchorValid = anchorViewportW == viewport.width and anchorViewportH == viewport.height and anchorKeyboardH == viewport.keyboardHeight
+  derive liveComposerLeft = isBookFold ? round(viewport.width / 2) + 20 : (showSidebar ? 328 : 12)
+  derive liveAnchorX = liveComposerLeft + 28
+  derive liveComposerBottom = fullHeight - (viewport.keyboardHeight > 0 ? viewport.keyboardHeight + 12 : 24)
+  derive liveAnchorY = liveComposerBottom - 24
+  derive effAnchorX = anchorValid ? anchorX : liveAnchorX
+  derive effAnchorY = anchorValid ? anchorY : liveAnchorY
+  derive effComposerLeft = anchorValid ? composerLeft : liveComposerLeft
+
   // Panel target rect calculation across all device form factors (iPhone, Duo folded, Duo unfolded, Duo book fold)
-  derive paneMinX = isBookFold ? max(composerLeft, round(viewport.width / 2) + 24) : (isWide ? clampNum(composerLeft, 12, max(12, viewport.width - 292)) : 12)
+  derive paneMinX = isBookFold ? max(effComposerLeft, round(viewport.width / 2) + 24) : (isWide ? clampNum(effComposerLeft, 12, max(12, viewport.width - 292)) : 12)
   derive paneMaxWidth = isBookFold ? max(280, viewport.width - paneMinX - 12) : max(280, viewport.width - 24)
 
-  // Menu rect: 280 x 354, radius 46
+  // Menu rect: 280 x 354, radius 46 (matches rnmotion.dev on iPhone and Duo reference frame top=98 on unfolded landscape)
   derive menuWidth = min(280, paneMaxWidth)
   derive menuHeight = 354
   derive menuLeft = paneMinX
-  derive rawMenuTop = anchorY + 7 - 177
-  derive menuTop = isLandscapeWide ? clampNum(rawMenuTop, 68, max(68, fullHeight - menuHeight - 80)) : clampNum(rawMenuTop, 56, max(56, fullHeight - menuHeight - 12))
+  derive rawMenuTop = effAnchorY + 7 - 177
+  derive menuTop = isLandscapeWide ? clampNum(98, 64, max(64, fullHeight - menuHeight - 120)) : (isShortLandscape ? clampNum(round((fullHeight - menuHeight) / 2), 16, max(16, fullHeight - menuHeight - 16)) : clampNum(rawMenuTop, 56, max(56, fullHeight - menuHeight - 12)))
 
   // Photos grid rect: compact iPhone full-bleed minus 12pt gutters; Duo unfolded centered 418x558 floating sheet
-  derive photosWidth = isWide ? min(418, paneMaxWidth) : max(280, viewport.width - 24)
-  derive photosHeight = isWide ? min(558, max(360, fullHeight - 96)) : max(354, fullHeight - menuTop - 12)
-  derive photosLeft = isBookFold ? paneMinX : (isWide ? round((viewport.width - photosWidth) / 2) : 12)
-  derive photosTop = isWide ? clampNum(fullHeight - photosHeight - 14, 56, max(56, fullHeight - photosHeight - 12)) : menuTop
+  derive compactPhotosWidth = viewport.width > 500 ? min(440, viewport.width - 24) : max(280, viewport.width - 24)
+  derive compactPhotosLeft = viewport.width > 500 ? round((viewport.width - compactPhotosWidth) / 2) : 12
+  derive compactPhotosTop = isShortLandscape ? 16 : min(menuTop, max(56, fullHeight - 534))
+  derive compactPhotosHeight = isShortLandscape ? max(300, fullHeight - 32) : max(354, fullHeight - compactPhotosTop - 12)
 
-  // Camera sheet rect: compact iPhone matches grid footprint; Duo unfolded landscape uses crisp 3:4 portrait 315x420 card
-  derive cameraWidth = isLandscapeWide ? min(315, paneMaxWidth) : photosWidth
-  derive cameraHeight = isLandscapeWide ? min(420, max(320, fullHeight - 120)) : photosHeight
-  derive cameraLeft = isBookFold ? paneMinX : (isLandscapeWide ? clampNum(composerLeft - 36, 12, max(12, viewport.width - cameraWidth - 12)) : photosLeft)
-  derive cameraTop = isLandscapeWide ? clampNum(round((fullHeight - cameraHeight) / 2) + 18, 56, max(56, fullHeight - cameraHeight - 20)) : photosTop
+  derive photosWidth = isWide ? min(418, paneMaxWidth) : compactPhotosWidth
+  derive photosHeight = isWide ? min(558, max(360, fullHeight - 96)) : compactPhotosHeight
+  derive photosLeft = isBookFold ? paneMinX : (isWide ? round((viewport.width - photosWidth) / 2) : compactPhotosLeft)
+  derive photosTop = isWide ? clampNum(fullHeight - photosHeight - 14, 56, max(56, fullHeight - photosHeight - 12)) : compactPhotosTop
+
+  // Camera sheet rect: compact iPhone matches grid footprint; Duo unfolded / short landscape uses crisp 3:4 portrait 315x420 card
+  derive cameraWidth = (isLandscapeWide or isShortLandscape) ? min(315, paneMaxWidth) : photosWidth
+  derive cameraHeight = isLandscapeWide ? min(420, max(320, fullHeight - 120)) : (isShortLandscape ? max(300, min(420, fullHeight - 32)) : photosHeight)
+  derive cameraLeft = isBookFold ? paneMinX : (isLandscapeWide ? clampNum(effComposerLeft - 36, 12, max(12, viewport.width - cameraWidth - 12)) : (isShortLandscape ? round((viewport.width - cameraWidth) / 2) : photosLeft))
+  derive cameraTop = isLandscapeWide ? clampNum(round((fullHeight - cameraHeight) / 2) + 18, 56, max(56, fullHeight - cameraHeight - 20)) : (isShortLandscape ? round((fullHeight - cameraHeight) / 2) : photosTop)
 
   derive isWellState = panelMode == "well" or panelClosing
   derive panelWidth = isWellState ? 34 : (panelMode == "photos" ? photosWidth : (panelMode == "camera" ? cameraWidth : menuWidth))
   derive panelHeight = isWellState ? 34 : (panelMode == "photos" ? photosHeight : (panelMode == "camera" ? cameraHeight : menuHeight))
-  derive panelLeft = isWellState ? clampNum(anchorX - 17, 4, max(4, viewport.width - 38)) : (panelMode == "photos" ? photosLeft : (panelMode == "camera" ? cameraLeft : menuLeft))
-  derive panelTop = isWellState ? clampNum(anchorY - 17, 4, max(4, fullHeight - 38)) : (panelMode == "photos" ? photosTop : (panelMode == "camera" ? cameraTop : menuTop))
-  derive panelRadius = isWellState ? 17 : (panelMode == "menu" ? 46 : (isLandscapeWide and panelMode == "camera" ? 46 : 52))
+  derive panelLeft = isWellState ? clampNum(effAnchorX - 17, 4, max(4, viewport.width - 38)) : (panelMode == "photos" ? photosLeft : (panelMode == "camera" ? cameraLeft : menuLeft))
+  derive panelTop = isWellState ? clampNum(effAnchorY - 17, 4, max(4, fullHeight - 38)) : (panelMode == "photos" ? photosTop : (panelMode == "camera" ? cameraTop : menuTop))
+  derive panelRadius = isWellState ? 17 : (panelMode == "menu" ? 46 : ((isLandscapeWide or isShortLandscape) and panelMode == "camera" ? 46 : 52))
 
   derive panelOpen = panelMode != "closed" and not panelClosing or plusLeadPending
 
@@ -183,10 +202,16 @@ component App
         anchorX = round(btn.x + btn.width / 2)
         anchorY = round(btn.y + btn.height / 2)
         composerLeft = round(btn.x - 10)
+        anchorViewportW = viewport.width
+        anchorViewportH = viewport.height
+        anchorKeyboardH = viewport.keyboardHeight
       else
-        anchorX = 39
-        anchorY = max(240, viewport.height - 36)
-        composerLeft = 12
+        anchorX = liveAnchorX
+        anchorY = liveAnchorY
+        composerLeft = liveComposerLeft
+        anchorViewportW = viewport.width
+        anchorViewportH = viewport.height
+        anchorKeyboardH = viewport.keyboardHeight
       haptic("impact-light")
       if reducedMotion
         panelMode = "menu"
@@ -413,14 +438,14 @@ component App
                     image "symbol:icon.sidebar" width=18 height=18 aria-hidden=true
                 if isWide
                   button appearance="none" press=startNewChat testId="upgrade-pill" height=36 padding-left=14 padding-right=16 border-radius=18 backgroundMaterial="glass" -exact-glass-tint="glass.upgrade" glassInteractive=true display="flex" flex-direction="row" align-items="center" gap=6 color="color.upgrade-text"
-                    image "symbol:sparkles" width=15 height=15 aria-hidden=true
-                    text "Upgrade" font-size=15 font-weight=600 color="color.upgrade-text"
+                    image "symbol:sparkles" font-size="min(0.9375rem, 20px)" aria-hidden=true
+                    text "Upgrade" font-size="min(0.9375rem, 20px)" font-weight=600 color="color.upgrade-text"
                 else
-                  text "ChatGPT" font-size=18 font-weight=600 color="color.text" letter-spacing="-0.3px"
+                  text "ChatGPT" font-size="min(1.125rem, 24px)" font-weight=600 color="color.text" letter-spacing="-0.3px"
               row align-items="center" gap=8
                 if messages.length > 0
                   button appearance="none" press=clearThread aria-label="Clear thread" testId="clear-thread" height=34 padding-left=12 padding-right=12 border-radius=17 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text-secondary"
-                    text "Clear" font-size=13 font-weight=500 color="color.text-secondary"
+                    text "Clear" font-size="min(0.8125rem, 18px)" font-weight=500 color="color.text-secondary"
                 button appearance="none" press=startNewChat aria-label="Temporary chat" testId="temp-chat-btn" width=36 height=36 border-radius=18 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text"
                   image "symbol:icon.temp-chat" width=19 height=19 aria-hidden=true
 
@@ -434,7 +459,7 @@ component App
                         for src, idx in m.photos key=`${m.id}-${idx}`
                           image src alt="Attached photo" width=115 height=115 border-radius=18 object-fit="cover" background-color="color.photo-fill"
                     if m.body != ""
-                      text m.body padding="10px 14px" border-radius=18 max-width="82%" font-size=16 line-height="22px" white-space="pre-wrap" overflow-wrap="break-word" background-color=(m.role == "user" ? "color.bubble-user" : "color.bubble-assistant") color="color.text"
+                      text m.body padding="10px 14px" border-radius=18 max-width="82%" font-size="1rem" line-height=1.375 white-space="pre-wrap" overflow-wrap="break-word" background-color=(m.role == "user" ? "color.bubble-user" : "color.bubble-assistant") color="color.text"
             else
               box flex=1 min-height=0
 

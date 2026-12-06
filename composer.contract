@@ -13,6 +13,9 @@ style ThumbMotion
   -exact-layout-transition="-exact-spring(280, 30, 1)"
   -exact-exit-animation="thumb-out 150ms ease-out both"
 
+style ThumbFlight
+  -exact-layout-transition="-exact-spring(320, 34, 1)"
+
 style StripMotion
   transition="height -exact-spring(300, 34, 1)"
 
@@ -55,10 +58,10 @@ component ComposerBar
         column height=(hasAttachments ? 130 : 0) overflow="hidden" border-top-left-radius=16 border-top-right-radius=16 class=(reducedMotion ? none : StripMotion) testId="attachment-strip"
           scroll overflow-x="auto" overflow-y="hidden" scrollbar-width="none" padding-top=8 padding-left=8 padding-right=8 padding-bottom=7
             row gap=7 align-items="center"
-              for photo in attachments key=photo.id
-                column width=115 height=115 flex-shrink=0 border-radius=18 overflow="hidden" position="relative" background-color="color.photo-fill" sharedElement=`attach-${photo.id}` class=(reducedMotion ? none : ThumbMotion) testId=`composer-thumb-${photo.id}`
-                  image photo.src alt=photo.label width="100%" height="100%" object-fit="cover"
-                  button appearance="none" press=onRemoveAttachment(photo.id) retainFocus=true aria-label=`Remove ${photo.label}` testId=`remove-thumb-${photo.id}` position="absolute" top=6 right=6 width=20 height=20 border-radius=10 background-color="color.remove-bg" display="flex" align-items="center" justify-content="center" color="color.text"
+              for photo, idx in attachments key=photo.id
+                column width=115 height=115 flex-shrink=0 border-radius=18 overflow="hidden" position="relative" background-color="color.photo-fill" class=(reducedMotion ? none : ThumbMotion) testId=`composer-thumb-${idx}`
+                  image photo.src alt=photo.label sharedElement=`attach-${photo.id}` class=(reducedMotion ? none : ThumbFlight) width="100%" height="100%" border-radius=18 object-fit="cover"
+                  button appearance="none" press=onRemoveAttachment(photo.id) retainFocus=true aria-label=`Remove ${photo.label}` testId=`remove-thumb-${idx}` position="absolute" top=6 right=6 width=20 height=20 border-radius=10 background-color="color.remove-bg" display="flex" align-items="center" justify-content="center" color="color.text" opacity=(panelOpen ? 0 : 1) transition=(reducedMotion ? "none" : "opacity 160ms ease-out")
                     image "symbol:icon.close" width=10 height=10 aria-hidden=true
 
         // Composer input row (48pt tall, matching rnmotion.dev COMPOSER constants).
@@ -89,4 +92,4 @@ component SuggestionRow
         image icon width=20 height=20 color="color.text-secondary" aria-hidden=true
       else
         box width=22 height=22 border-radius=11 background-color="color.suggestion-dot" flex-shrink=0
-      text label font-size=17 color=(wide ? "color.text-secondary" : "color.text") line-clamp=1
+      text label font-size="min(1.0625rem, 22px)" color=(wide ? "color.text-secondary" : "color.text") line-clamp=1

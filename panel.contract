@@ -97,20 +97,20 @@ component AttachmentPanel
 
       // Layer 3: Floating Liquid Glass controls outside the clipped container so glass rim & press bulge never clip.
       if showSheetControls
-        row position="absolute" left=0 right=0 bottom=22 height=68 padding-left=22 padding-right=22 box-sizing="border-box" align-items="center" justify-content="space-between" glassGroup=24 pointer-events="none" testId="sheet-bar"
-          // Back to menu (<) circular glass control (46pt)
+        row position="absolute" left=0 right=0 bottom=14 height=68 padding-left=25 padding-right=25 box-sizing="border-box" align-items="center" justify-content="space-between" glassGroup=24 pointer-events="none" testId="sheet-bar"
+          // Back to menu (<) circular glass control (46pt, sitting 25pt from left and bottom edges)
           button appearance="none" press=onBackToMenu retainFocus=true -exact-press-haptic="impact-light" aria-label="Back to menu" testId="sheet-back" width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0 pointer-events="auto"
             image "symbol:icon.chevron-left" width=22 height=22 aria-hidden=true
 
           if activeSheet == "photos"
             // Right-pinned confirm capsule ("All Photos" <-> "Add N photos")
             row flex=1 justify-content="flex-end" align-items="center" pointer-events="none"
-              button appearance="none" press=onConfirmPhotos disabled=(not hasSelection) retainFocus=true -exact-press-haptic="impact-medium" aria-label=(hasSelection ? photoCountLabel(selectedCount) : "All Photos") testId="confirm-pill" height=43 padding-left=22 padding-right=22 border-radius=22 backgroundMaterial="glass" -exact-glass-tint=(hasSelection ? "glass.accent" : "glass.control") glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" pointer-events="auto" class=(reducedMotion ? none : PillSpring)
-                text (hasSelection ? photoCountLabel(selectedCount) : "All Photos") font-size=17 font-weight=600 color="color.text" font-variant-numeric="tabular-nums" white-space="nowrap" testId="confirm-pill-label"
+              button appearance="none" press=onConfirmPhotos retainFocus=true -exact-press-haptic="impact-medium" aria-label=(hasSelection ? photoCountLabel(selectedCount) : "All Photos") testId="confirm-pill" height=43 padding-left=22 padding-right=22 border-radius=22 backgroundMaterial="glass" -exact-glass-tint=(hasSelection ? "glass.accent" : "glass.control") glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" pointer-events="auto" class=(reducedMotion ? none : PillSpring)
+                text (hasSelection ? photoCountLabel(selectedCount) : "All Photos") font-size="min(1.0625rem, 22px)" font-weight=600 color="color.text" font-variant-numeric="tabular-nums" white-space="nowrap" testId="confirm-pill-label"
           else
-            // Camera controls: centered 68pt shutter ring + right 46pt (...) unfolding Flip & Flash
+            // Camera controls: centered 68pt shutter ring (58pt white disc inside 5pt glass ring) + right 46pt (...) unfolding Flip & Flash
             button appearance="none" press=onCapture retainFocus=true -exact-press-haptic="impact-medium" aria-label="Take photo" testId="camera-shutter" width=68 height=68 border-radius=34 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" flex-shrink=0 pointer-events="auto"
-              box width=60 height=60 border-radius=30 background-color="color.text" pointer-events="none"
+              box width=58 height=58 border-radius=29 background-color="color.text" pointer-events="none"
 
             box position="relative" width=46 height=46 flex-shrink=0 overflow="visible" pointer-events="none"
               // Option 2 (Flash): unfolds 112pt upward out of (...)
@@ -138,7 +138,7 @@ component MenuRow
     button appearance="none" press=onPress retainFocus=true -exact-press-haptic="impact-light" testId=testId width="100%" height=66 padding-left=24 padding-right=20 box-sizing="border-box" display="flex" flex-direction="row" align-items="center" gap=18 background-color="transparent" color="color.text" text-align="left"
       box width=42 height=42 border-radius=21 background-color="color.icon-well" display="flex" align-items="center" justify-content="center" flex-shrink=0 color="color.text"
         image icon width=22 height=22 aria-hidden=true
-      text label font-size=19 font-weight=400 color="color.text" letter-spacing="-0.2px"
+      text label font-size="min(1.1875rem, 24px)" font-weight=400 color="color.text" letter-spacing="-0.2px"
 
 component PhotoGridSheet
   props
@@ -155,29 +155,30 @@ component PhotoGridSheet
     column width="100%" height="100%" testId="photo-grid"
       if status == "denied"
         column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36 gap=14
-          text "Photo access is off. Turn it on in Settings to browse your library." font-size=15 color="color.placeholder" text-align="center" line-height="21px"
-          row gap=10
+          text "Photo access is off. Turn it on in Settings to browse your library." font-size="min(0.9375rem, 22px)" color="color.placeholder" text-align="center" line-height=1.4
+          row gap=10 flex-wrap="wrap" justify-content="center"
             button appearance="none" press=onOpenSettings testId="photos-open-settings" height=38 padding-left=16 padding-right=16 border-radius=19 background-color="color.accent" color="color.text" display="flex" align-items="center" justify-content="center"
-              text "Open Settings" font-size=15 font-weight=600 color="color.text"
+              text "Open Settings" font-size="min(0.9375rem, 20px)" font-weight=600 color="color.text"
             button appearance="none" press=onUseDemoPhotos testId="photos-use-demo" height=38 padding-left=16 padding-right=16 border-radius=19 background-color="color.surface-raised" color="color.text" display="flex" align-items="center" justify-content="center"
-              text "Use Sample Photos" font-size=15 font-weight=500 color="color.text"
+              text "Use Sample Photos" font-size="min(0.9375rem, 20px)" font-weight=500 color="color.text"
       else if status == "loading" and photos.length == 0
         column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36
-          text "Loading photos…" font-size=15 color="color.placeholder" text-align="center"
+          text "Loading photos…" font-size="min(0.9375rem, 22px)" color="color.placeholder" text-align="center"
       else if photos.length == 0
         column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36 gap=12
-          text "No photos on this device." font-size=15 color="color.placeholder" text-align="center"
+          text "No photos on this device." font-size="min(0.9375rem, 22px)" color="color.placeholder" text-align="center"
           button appearance="none" press=onUseDemoPhotos testId="photos-empty-demo" height=38 padding-left=16 padding-right=16 border-radius=19 background-color="color.surface-raised" color="color.text" display="flex" align-items="center" justify-content="center"
-            text "Load Sample Photos" font-size=15 font-weight=500 color="color.text"
+            text "Load Sample Photos" font-size="min(0.9375rem, 20px)" font-weight=500 color="color.text"
       else
         scroll flex=1 min-height=0 overflow-x="hidden" scrollbar-width="none" keyboardDismissMode="none"
           box display="grid" grid-template-columns="repeat(3, 1fr)" gap=1.5 width="100%" padding-bottom=92
-            for photo in photos key=photo.id
-              PhotoGridCell(photo=photo, slotHeight=cellSlot, order=selectionOrder(selectedIds, photo.id), lifted=liftedIds.includes(photo.id), reducedMotion=reducedMotion, onPress=onTogglePhoto(photo))
+            for photo, idx in photos key=photo.id
+              PhotoGridCell(photo=photo, idx=idx, slotHeight=cellSlot, order=selectionOrder(selectedIds, photo.id), lifted=liftedIds.includes(photo.id), reducedMotion=reducedMotion, onPress=onTogglePhoto(photo))
 
 component PhotoGridCell
   props
     photo: PhotoItem
+    idx: number
     slotHeight: number
     order: number
     lifted: bool
@@ -185,16 +186,16 @@ component PhotoGridCell
     onPress: action
   derive selected = order > 0
   view
-    button appearance="none" press=onPress retainFocus=true -exact-press-haptic="selection" aria-label=photo.label aria-pressed=selected testId=`photo-cell-${photo.id}` width="100%" height=slotHeight padding=0 position="relative" overflow="hidden" border-radius=2 background-color="color.photo-fill"
+    button appearance="none" press=onPress retainFocus=true -exact-press-haptic="selection" aria-label=photo.label aria-pressed=selected testId=`photo-cell-${idx}` width="100%" height=slotHeight padding=0 position="relative" overflow="hidden" border-radius=2 background-color="color.photo-fill"
       // Cut (unmount) the photo image on the exact frame its shared-element copy starts flying to the composer.
       if not lifted
         image photo.src alt=photo.label sharedElement=`attach-${photo.id}` class=(reducedMotion ? none : FlightSpring) position="absolute" inset=0 width="100%" height="100%" object-fit="cover" border-radius=2
       if photo.badge != "" and not selected and not lifted
-        text photo.badge position="absolute" right=6 bottom=5 font-size=12 font-weight=600 color="color.text" font-variant-numeric="tabular-nums" pointer-events="none"
+        text photo.badge position="absolute" right=6 bottom=5 font-size="min(0.75rem, 15px)" font-weight=600 color="color.text" font-variant-numeric="tabular-nums" pointer-events="none"
       // Numbered blue selection badge with spring pop
-      box position="absolute" right=5 bottom=5 width=23 height=23 border-radius=12 border="2px solid color.text" background-color="color.accent" display="flex" align-items="center" justify-content="center" opacity=(selected and not lifted ? 1 : 0) scale=(selected and not lifted ? 1 : 0.4) transition=(reducedMotion ? "none" : "opacity 140ms ease-out, scale -exact-spring(420, 24, 1)") pointer-events="none" testId=`photo-badge-${photo.id}`
+      box position="absolute" right=5 bottom=5 width=23 height=23 border-radius=12 border="2px solid color.text" background-color="color.accent" display="flex" align-items="center" justify-content="center" opacity=(selected and not lifted ? 1 : 0) scale=(selected and not lifted ? 1 : 0.4) transition=(reducedMotion ? "none" : "opacity 140ms ease-out, scale -exact-spring(420, 24, 1)") pointer-events="none" testId=`photo-badge-${idx}`
         if selected
-          text `${order}` font-size=13 font-weight=600 color="color.text" font-variant-numeric="tabular-nums"
+          text `${order}` font-size="min(0.8125rem, 15px)" font-weight=600 color="color.text" font-variant-numeric="tabular-nums"
 
 component CameraViewfinderSheet
   props
@@ -212,9 +213,9 @@ component CameraViewfinderSheet
     column width="100%" height="100%" position="relative" background-color="color.background" testId="camera-sheet"
       if cameraStatus == "denied"
         column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36 gap=14
-          text "Camera access is off. Turn it on in Settings to capture photos." font-size=15 color="color.placeholder" text-align="center" line-height="21px"
+          text "Camera access is off. Turn it on in Settings to capture photos." font-size="min(0.9375rem, 22px)" color="color.placeholder" text-align="center" line-height=1.4
           button appearance="none" press=onOpenSettings testId="camera-open-settings" height=38 padding-left=16 padding-right=16 border-radius=19 background-color="color.accent" color="color.text" display="flex" align-items="center" justify-content="center"
-            text "Open Settings" font-size=15 font-weight=600 color="color.text"
+            text "Open Settings" font-size="min(0.9375rem, 20px)" font-weight=600 color="color.text"
       else if cameraTrack != ""
         // Real live hardware camera preview via @exact/camera
         if not lifted
@@ -223,12 +224,11 @@ component CameraViewfinderSheet
       else if cameraUnavailable
         // Simulator / camera-less interactive viewfinder so shutter -> flight -> composer is fully verifiable
         if not lifted
-          column position="absolute" inset=0 sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring)
-            image simPreviewSrc alt="Camera preview" width="100%" height="100%" object-fit="cover" scale=(facing == "user" ? "-1 1" : "1 1")
-            row position="absolute" top=16 left=16 right=16 justify-content="space-between" align-items="center" pointer-events="none"
-              text (facing == "user" ? "Front preview" : "Rear preview") padding="5px 10px" border-radius=12 background-color="color.remove-bg" font-size=12 font-weight=500 color="color.text" testId="camera-facing-label"
-              if flash == "flash"
-                text "Flash On" padding="5px 10px" border-radius=12 background-color="color.accent" font-size=12 font-weight=600 color="color.text" testId="camera-flash-label"
+          image simPreviewSrc alt="Camera preview" sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring) position="absolute" inset=0 width="100%" height="100%" object-fit="cover" scale=(facing == "user" ? "-1 1" : "1 1")
+          row position="absolute" top=16 left=16 right=16 justify-content="space-between" align-items="center" pointer-events="none"
+            text (facing == "user" ? "Front preview" : "Rear preview") padding="5px 10px" border-radius=12 background-color="color.remove-bg" font-size="min(0.75rem, 15px)" font-weight=500 color="color.text" testId="camera-facing-label"
+            if flash == "flash"
+              text "Flash On" padding="5px 10px" border-radius=12 background-color="color.accent" font-size="min(0.75rem, 15px)" font-weight=600 color="color.text" testId="camera-flash-label"
       else
         column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36
-          text "Starting camera…" font-size=15 color="color.placeholder" text-align="center"
+          text "Starting camera…" font-size="min(0.9375rem, 22px)" color="color.placeholder" text-align="center"

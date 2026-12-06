@@ -1,4 +1,5 @@
 test "attachment menu opens, selects photos, flies them into composer, and sends"
+  prefer permission.photos granted
   clock data
   expect tree has "composer-bar"
   expect tree has "plus-btn"
@@ -13,28 +14,29 @@ test "attachment menu opens, selects photos, flies them into composer, and sends
   expect tree has "menu-think"
 
   tap "menu-photos"
+  clock data
   clock +80
   clock settle
   expect state panelMode == "photos"
   expect tree has "photo-grid"
   expect text "confirm-pill-label" == "All Photos"
 
-  tap "photo-cell-sample-01"
+  tap "photo-cell-0"
   expect text "confirm-pill-label" == "Add 1 photo"
-  tap "photo-cell-sample-02"
+  tap "photo-cell-1"
   expect text "confirm-pill-label" == "Add 2 photos"
 
   tap "confirm-pill"
   clock +400
   clock settle
   expect state panelMode == "closed"
-  expect tree has "composer-thumb-sample-01"
-  expect tree has "composer-thumb-sample-02"
+  expect tree has "composer-thumb-0"
+  expect tree has "composer-thumb-1"
 
-  tap "remove-thumb-sample-01"
+  tap "remove-thumb-0"
   clock settle
-  expect tree missing "composer-thumb-sample-01"
-  expect tree has "composer-thumb-sample-02"
+  expect tree has "composer-thumb-0"
+  expect tree missing "composer-thumb-1"
 
   type "composer-input" "Look at this shot"
   tap "send-btn"
@@ -84,4 +86,4 @@ test "camera sheet unfolds options, toggles flip and flash, and captures into co
   clock +400
   clock settle
   expect state panelMode == "closed"
-  expect tree has "composer-thumb-cam-1"
+  expect tree has "composer-thumb-0"

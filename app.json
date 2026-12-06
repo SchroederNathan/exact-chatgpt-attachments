@@ -25,5 +25,14 @@
   "app": {
     "id": "com.nathanschroeder.chatgpt-attachments",
     "name": "ChatGPT Attachments"
+  },
+  "verify": {
+    "accept": [
+      {
+        "finding": "overlap",
+        "node": "photo-cell-*",
+        "why": "Floating Liquid Glass sheet-bar controls intentionally sit over the scrollable photo grid, which has 92pt bottom padding so every cell scrolls clear."
+      }
+    ]
   }
 }
