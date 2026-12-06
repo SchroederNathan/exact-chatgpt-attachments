@@ -1,7 +1,12 @@
-test "the greeting loads"
-  expect tree has "root"
-  expect text "greeting" == "Hello from ChatGPT Attachments."
-
-test "the header's button likes it"
-  tap "like"
-  expect state liked == true
+test "composer sends a message and persists it across reload"
+  clock data
+  expect tree has "composer-bar"
+  expect tree has "plus-btn"
+  type "composer-input" "Hello from Exact"
+  tap "send-btn"
+  clock data
+  expect tree has "transcript"
+  expect text "msg-m-1" == "Hello from Exact"
+  reload
+  clock data
+  expect text "msg-m-1" == "Hello from Exact"

@@ -1,0 +1,92 @@
+// ChatGPT composer bar with rising attachment strip, + morph anchor, and suggestion rows.
+
+shape PhotoItem
+  id: string
+  src: string
+  label: string
+  badge: string
+
+keyframes thumb-out
+  to opacity=0 scale=0.88
+
+style ThumbMotion
+  -exact-layout-transition="-exact-spring(280, 30, 1)"
+  -exact-exit-animation="thumb-out 150ms ease-out both"
+
+style StripMotion
+  transition="height -exact-spring(300, 34, 1)"
+
+style SuggestionsMotion
+  transition="height -exact-spring(300, 34, 1), opacity 180ms ease-out"
+
+component ComposerBar
+  props
+    draft: string
+    attachments: PhotoItem[]
+    panelOpen: bool
+    isWide: bool
+    hasMessages: bool
+    reducedMotion: bool
+    onDraftChange: action
+    onPlusPress: action
+    onRemoveAttachment: action
+    onSend: action
+    onPickSuggestion: action
+  derive hasAttachments = attachments.length > 0
+  derive canSend = hasAttachments or draft.trim() != ""
+  derive showSuggestions = not hasAttachments and not hasMessages
+  derive sideMargin = isWide ? 20 : 12
+  view
+    column width="100%" box-sizing="border-box" padding-left=sideMargin padding-right=sideMargin
+      // Suggestion rows collapse out of the way as the attachment strip grows up.
+      column height=(showSuggestions ? (isWide ? 132 : 96) : 0) opacity=(showSuggestions ? 1 : 0) overflow="hidden" inert=(not showSuggestions) class=(reducedMotion ? none : SuggestionsMotion) testId="suggestions"
+        column padding-left=16 padding-right=16 padding-bottom=14 gap=(isWide ? 14 : 18)
+          if isWide
+            SuggestionRow(icon="symbol:bag", label="Get holiday deal alerts", wide=true, onPress=onPickSuggestion("Get holiday deal alerts"), testId="suggestion-1")
+            SuggestionRow(icon="symbol:photo", label="Create an image or sticker", wide=true, onPress=onPickSuggestion("Create an image or sticker"), testId="suggestion-2")
+            SuggestionRow(icon="symbol:pencil", label="Write or edit", wide=true, onPress=onPickSuggestion("Write or edit"), testId="suggestion-3")
+          else
+            SuggestionRow(icon="", label="Audit TestFlight review risk", wide=false, onPress=onPickSuggestion("Audit TestFlight review risk"), testId="suggestion-1")
+            SuggestionRow(icon="", label="Gym week planner", wide=false, onPress=onPickSuggestion("Gym week planner"), testId="suggestion-2")
+
+      // Liquid Glass composer container: never carries overflow:hidden so native glass rim and bulge stay intact.
+      column id="composer-bar" testId="composer-bar" border-radius=24 backgroundMaterial="glass" -exact-glass-tint="glass.composer" glassInteractive=false
+        // Clipped attachment strip window: grows upward from 0 to 130pt (8 + 115 + 7) with concentric 16pt top corners.
+        column height=(hasAttachments ? 130 : 0) overflow="hidden" border-top-left-radius=16 border-top-right-radius=16 class=(reducedMotion ? none : StripMotion) testId="attachment-strip"
+          scroll overflow-x="auto" overflow-y="hidden" scrollbar-width="none" padding-top=8 padding-left=8 padding-right=8 padding-bottom=7
+            row gap=7 align-items="center"
+              for photo in attachments key=photo.id
+                column width=115 height=115 flex-shrink=0 border-radius=18 overflow="hidden" position="relative" background-color="color.photo-fill" sharedElement=`attach-${photo.id}` class=(reducedMotion ? none : ThumbMotion) testId=`composer-thumb-${photo.id}`
+                  image photo.src alt=photo.label width="100%" height="100%" object-fit="cover"
+                  button appearance="none" press=onRemoveAttachment(photo.id) retainFocus=true aria-label=`Remove ${photo.label}` testId=`remove-thumb-${photo.id}` position="absolute" top=6 right=6 width=20 height=20 border-radius=10 background-color="color.remove-bg" display="flex" align-items="center" justify-content="center" color="color.text"
+                    image "symbol:icon.close" width=10 height=10 aria-hidden=true
+
+        // Composer input row (48pt tall, matching rnmotion.dev COMPOSER constants).
+        row height=48 align-items="center" padding-left=10 padding-right=9 gap=8
+          // Glass + anchor button: glassBody != nil enables KeysCoverIOS over-keyboard content popover.
+          button id="plus-btn" appearance="none" press=onPlusPress retainFocus=true -exact-press-haptic="impact-light" aria-label="Add attachment" testId="plus-btn" width=34 height=34 border-radius=17 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
+            box display="flex" align-items="center" justify-content="center" opacity=(panelOpen ? 0 : 1) translate=(panelOpen ? "16px 0px" : "0px 0px") transition=(reducedMotion ? "none" : "translate -exact-spring(320, 28, 1), opacity 140ms ease-out")
+              image "symbol:icon.plus" width=20 height=20 aria-hidden=true
+
+          input id="composer-input" appearance="none" value=draft input=onDraftChange submit=onSend autofocus=true placeholder="Ask ChatGPT" aria-label="Ask ChatGPT" testId="composer-input" flex=1 min-width=0 height=44 font-size=17 color="color.text" border="none" background-color="transparent"
+
+          button appearance="none" press=onPickSuggestion("Describe the attached photo") retainFocus=true aria-label="Dictate" testId="mic-btn" width=34 height=34 border-radius=17 display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
+            image "symbol:icon.mic" width=20 height=20 aria-hidden=true
+
+          button appearance="none" press=onSend retainFocus=true -exact-press-haptic="impact-light" aria-label=(canSend ? "Send" : "Voice mode") testId="send-btn" width=30 height=30 border-radius=15 background-color="color.text" color="color.background" display="flex" align-items="center" justify-content="center" flex-shrink=0
+            image (canSend ? "symbol:icon.arrow-up" : "symbol:icon.audio-lines") width=18 height=18 aria-hidden=true
+
+component SuggestionRow
+  props
+    icon: string
+    label: string
+    wide: bool
+    onPress: action
+    testId: string
+  view
+    button appearance="none" press=onPress retainFocus=true testId=testId display="flex" flex-direction="row" align-items="center" gap=14 padding=0 background-color="transparent" color="color.text-secondary" text-align="left"
+      if wide
+        image icon width=20 height=20 color="color.text-secondary" aria-hidden=true
+      else
+        box width=22 height=22 border-radius=11 background-color="color.suggestion-dot" flex-shrink=0
+      text label font-size=17 color=(wide ? "color.text-secondary" : "color.text") line-clamp=1

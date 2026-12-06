@@ -45,3 +45,5 @@ icons
   icon.camera-flip = icon(svg "icons/camera-flip.svg")
   icon.flash = icon(svg "icons/flash.svg")
   icon.flash-off = icon(svg "icons/flash-off.svg")
+  icon.sidebar = icon(sf "sidebar.left", svg "icons/sidebar.svg")
+  icon.temp-chat = icon(svg "icons/temp-chat.svg")

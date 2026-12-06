@@ -1,24 +1,140 @@
-// ChatGPT Attachments: the view. app.ts answers what it asks for. Colours, fonts,
-// sizes and the safe area are left unsaid, so each platform supplies its own:
-// the header is the navigation bar, its heading the title, its button a bar item.
-shape Greeting
-  text: string
+// ChatGPT Attachment Menu — Exact port of rnmotion.dev/chatgpt-attachments with iPhone Duo adaptation.
+use ChatSidebar, SidebarChat from "./sidebar.contract"
+use ComposerBar, PhotoItem from "./composer.contract"
 
 routes nav
   home "/"
 
-component ChatgptAttachments
-  resource greeting = greeting("ChatGPT Attachments") as shape Greeting
-  state liked = false
-  action like
-    liked = not liked
+shape Viewport
+  width: number
+  height: number
+  keyboardHeight: number
+  devicePosture: string
+  horizontalViewportSegments: number
+  verticalViewportSegments: number
+  prefersReducedMotion: bool
+
+shape MessageItem
+  id: string
+  chatId: string
+  role: string
+  body: string
+  photos: string[]
+
+shape Ack
+  ok: bool
+
+component App
+  resource viewport = exactViewport() as shape Viewport
+  resource samples = samplePhotos() as shape PhotoItem[] else empty()
+  resource chats = recentChats() as shape SidebarChat[] else empty()
+
+  state activeChatId = "new"
+  state sidebarOpen = true
+  state draft = ""
+  state attachments: PhotoItem[] = []
+  state panelOpen = false
+
+  resource messages = loadMessages(activeChatId) as shape MessageItem[] else empty()
+  mutation sent as shape Ack refreshes messages
+  mutation cleared as shape Ack refreshes messages
+
+  derive isBookFold = viewport.horizontalViewportSegments == 2
+  derive isLaptopFold = viewport.verticalViewportSegments == 2
+  derive isWide = isBookFold or (not isLaptopFold and viewport.width >= 600)
+  derive showSidebar = isWide and sidebarOpen
+  derive reducedMotion = viewport.prefersReducedMotion
+
+  derive safeTop = "max(env(-exact-safe-area-corners-inset-top), var(--exact-safe-area-inset-top))"
+  derive safeRight = "max(env(-exact-safe-area-corners-inset-right), var(--exact-safe-area-inset-right))"
+  derive safeLeft = "max(env(-exact-safe-area-corners-inset-left), var(--exact-safe-area-inset-left))"
+  derive safeBottom = viewport.keyboardHeight > 0 ? "12px" : "max(12px, var(--exact-safe-area-inset-bottom))"
+
+  // Respect iPhone Duo hinge crease on book fold; otherwise 288pt sidebar on flat wide layouts.
+  derive sidebarWidth = isBookFold ? "env(viewport-segment-width 0 0)" : "288px"
+  derive chatLeftPad = isBookFold ? "20px" : "0px"
+  derive sidebarRightPad = isBookFold ? "20px" : "0px"
+
+  action editDraft(v: string)
+    draft = v
+
+  action toggleSidebar
+    sidebarOpen = not sidebarOpen
+
+  action selectChat(id: string)
+    activeChatId = id
+    draft = ""
+    attachments = []
+
+  action startNewChat
+    activeChatId = "new"
+    draft = ""
+    attachments = []
+
+  action pickSuggestion(label: string)
+    draft = label
+    focus("composer-input")
+
+  action togglePanel
+    panelOpen = not panelOpen
+
+  action removeAttachment(id: string)
+    attachments = attachments.filter(p => p.id != id)
+
+  action sendNow
+    if draft.trim() != "" or attachments.length > 0
+      send sent = sendMessage(activeChatId, draft.trim(), attachments.map(p => p.src))
+      draft = ""
+      attachments = []
+      haptic("impact-light")
+    focus("composer-input")
+
+  action clearThread
+    send cleared = clearChat(activeChatId)
+    draft = ""
+    attachments = []
+
   view
-    main testId="root" navigationKey=`${top(nav).id}` width="100%" height="100%"
+    main navigationKey=`${top(nav).id}` interactive-widget="resizes-content" viewport-fit="cover" color-scheme="dark" width="100%" height="100%" background-color="color.background" color="color.text" font-family="system-ui" testId="app"
       for e in stack(nav) key=e.id
-        column navigationKey=`${e.id}` navigationScroll="content" position="absolute" inset=0 display="flex" flex-direction="column"
-          header display="flex" align-items="center"
-            text "ChatGPT Attachments" role="heading" aria-level=1 flex=1
-            button press=like aria-label=(liked ? "Unlike" : "Like") testId="like"
-              image (liked ? "symbol:heart-fill" : "symbol:heart")
-          scroll id="content" flex=1 min-height=0 padding=16
-            text greeting.text testId="greeting"
+        row navigationKey=`${e.id}` navigationBar="none" -exact-safe-area="none" position="absolute" inset=0 width="100%" height="100%" background-color="color.background"
+          if showSidebar
+            ChatSidebar(chats=chats, activeChatId=activeChatId, widthExpr=sidebarWidth, padTop=safeTop, padLeft=safeLeft, padRight=sidebarRightPad, padBottom=safeBottom, onSelectChat=selectChat, onToggleSidebar=toggleSidebar, onNewChat=startNewChat)
+
+          // Primary chat detail column
+          column flex=1 min-width=0 height="100%" position="relative" box-sizing="border-box" padding-top=safeTop padding-left=(showSidebar ? chatLeftPad : safeLeft) padding-right=safeRight padding-bottom=safeBottom
+            // Minimal ChatGPT top header
+            row height=52 align-items="center" justify-content="space-between" padding-left=(isWide ? 20 : 14) padding-right=(isWide ? 20 : 14) flex-shrink=0
+              row align-items="center" gap=10
+                if isWide and not sidebarOpen
+                  button appearance="none" press=toggleSidebar aria-label="Show sidebar" testId="sidebar-expand" width=36 height=36 border-radius=18 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text"
+                    image "symbol:icon.sidebar" width=18 height=18 aria-hidden=true
+                if isWide
+                  button appearance="none" press=startNewChat testId="upgrade-pill" height=36 padding-left=14 padding-right=16 border-radius=18 backgroundMaterial="glass" -exact-glass-tint="glass.upgrade" glassInteractive=true display="flex" flex-direction="row" align-items="center" gap=6 color="color.upgrade-text"
+                    image "symbol:sparkles" width=15 height=15 aria-hidden=true
+                    text "Upgrade" font-size=15 font-weight=600 color="color.upgrade-text"
+                else
+                  text "ChatGPT" font-size=18 font-weight=600 color="color.text" letter-spacing="-0.3px"
+              row align-items="center" gap=8
+                if messages.length > 0
+                  button appearance="none" press=clearThread aria-label="Clear thread" testId="clear-thread" height=34 padding-left=12 padding-right=12 border-radius=17 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text-secondary"
+                    text "Clear" font-size=13 font-weight=500 color="color.text-secondary"
+                button appearance="none" press=startNewChat aria-label="Temporary chat" testId="temp-chat-btn" width=36 height=36 border-radius=18 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text"
+                  image "symbol:icon.temp-chat" width=19 height=19 aria-hidden=true
+
+            // Transcript or empty flex spacer keeping composer pinned cleanly above keyboard
+            if messages.length > 0
+              list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true keyboardDismissMode="interactive" flex=1 min-height=0 padding-left=(isWide ? 20 : 12) padding-right=(isWide ? 20 : 12) testId="transcript"
+                for m in messages key=m.id
+                  column padding-top=6 padding-bottom=6 align-items=(m.role == "user" ? "flex-end" : "flex-start") testId=`msg-${m.id}`
+                    if m.photos.length > 0
+                      row gap=6 flex-wrap="wrap" justify-content="flex-end" margin-bottom=(m.body != "" ? 6 : 0) max-width="82%"
+                        for src, idx in m.photos key=`${m.id}-${idx}`
+                          image src alt="Attached photo" width=115 height=115 border-radius=18 object-fit="cover" background-color="color.photo-fill"
+                    if m.body != ""
+                      text m.body padding="10px 14px" border-radius=18 max-width="82%" font-size=16 line-height="22px" white-space="pre-wrap" overflow-wrap="break-word" background-color=(m.role == "user" ? "color.bubble-user" : "color.bubble-assistant") color="color.text"
+            else
+              box flex=1 min-height=0
+
+            // Composer pinned cleanly at the bottom above keyboard / safe area
+            ComposerBar(draft=draft, attachments=attachments, panelOpen=panelOpen, isWide=isWide, hasMessages=(messages.length > 0), reducedMotion=reducedMotion, onDraftChange=editDraft, onPlusPress=togglePanel, onRemoveAttachment=removeAttachment, onSend=sendNow, onPickSuggestion=pickSuggestion)
