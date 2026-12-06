@@ -10,23 +10,25 @@ keyframes thumb-out
   to opacity=0 scale=0.88
 
 style ThumbMotion
-  -exact-layout-transition="-exact-spring(280, 30, 1)"
+  -exact-layout-transition="-exact-spring(280, 33.5, 1)"
   -exact-exit-animation="thumb-out 150ms ease-out both"
 
 style ThumbFlight
-  -exact-layout-transition="-exact-spring(320, 34, 1)"
+  -exact-layout-transition="-exact-spring(280, 33.5, 1)"
 
 style StripMotion
-  transition="height -exact-spring(300, 34, 1)"
+  transition="height -exact-spring(280, 33.5, 1)"
 
 style SuggestionsMotion
-  transition="height -exact-spring(300, 34, 1), opacity 180ms ease-out"
+  transition="height -exact-spring(280, 33.5, 1), opacity 180ms ease-out"
 
 component ComposerBar
   props
     draft: string
     attachments: PhotoItem[]
-    panelOpen: bool
+    stripOpen: bool
+    plusHidden: bool
+    isFlying: bool
     isWide: bool
     hasMessages: bool
     reducedMotion: bool
@@ -35,9 +37,8 @@ component ComposerBar
     onRemoveAttachment: action
     onSend: action
     onPickSuggestion: action
-  derive hasAttachments = attachments.length > 0
-  derive canSend = hasAttachments or draft.trim() != ""
-  derive showSuggestions = not hasAttachments and not hasMessages
+  derive canSend = stripOpen or draft.trim() != ""
+  derive showSuggestions = not stripOpen and not hasMessages
   derive sideMargin = isWide ? 20 : 12
   view
     column width="100%" box-sizing="border-box" padding-left=sideMargin padding-right=sideMargin
@@ -54,21 +55,21 @@ component ComposerBar
 
       // Liquid Glass composer container: never carries overflow:hidden so native glass rim and bulge stay intact.
       column id="composer-bar" testId="composer-bar" border-radius=24 backgroundMaterial="glass" -exact-glass-tint="glass.composer" glassInteractive=false
-        // Clipped attachment strip window: grows upward from 0 to 130pt (8 + 115 + 7) with concentric 16pt top corners.
-        column height=(hasAttachments ? 130 : 0) overflow="hidden" border-top-left-radius=16 border-top-right-radius=16 class=(reducedMotion ? none : StripMotion) testId="attachment-strip"
-          scroll overflow-x="auto" overflow-y="hidden" scrollbar-width="none" padding-top=8 padding-left=8 padding-right=8 padding-bottom=7
+        // Clipped attachment strip window: top-pinned 115pt scroller rises out of and slides back into the text row.
+        box position="relative" width="100%" height=(stripOpen ? 130 : 0) overflow="hidden" border-top-left-radius=16 border-top-right-radius=16 class=(reducedMotion ? none : StripMotion) testId="attachment-strip"
+          scroll position="absolute" left=0 right=0 top=8 height=115 overflow-x="auto" overflow-y="hidden" scrollbar-width="none" padding-left=8 padding-right=8
             row gap=7 align-items="center"
               for photo, idx in attachments key=photo.id
                 column width=115 height=115 flex-shrink=0 border-radius=18 position="relative" background-color="color.photo-fill" class=(reducedMotion ? none : ThumbMotion) testId=`composer-thumb-${idx}`
                   image photo.src alt=photo.label sharedElement=`attach-${photo.id}` class=(reducedMotion ? none : ThumbFlight) width="100%" height="100%" border-radius=18 object-fit="cover"
-                  button appearance="none" press=onRemoveAttachment(photo.id) retainFocus=true aria-label=`Remove ${photo.label}` testId=`remove-thumb-${idx}` position="absolute" top=6 right=6 width=20 height=20 border-radius=10 -exact-hit-slop="12px" background-color="color.remove-bg" display="flex" align-items="center" justify-content="center" color="color.text" opacity=(panelOpen ? 0 : 1) transition=(reducedMotion ? "none" : "opacity 160ms ease-out")
+                  button appearance="none" press=onRemoveAttachment(photo.id) retainFocus=true aria-label=`Remove ${photo.label}` testId=`remove-thumb-${idx}` position="absolute" top=6 right=6 width=17 height=17 border-radius=9 -exact-hit-slop="6px 6px 21px 21px" background-color="color.remove-bg" display="flex" align-items="center" justify-content="center" color="color.text" opacity=(isFlying ? 0 : 1) transition=(reducedMotion ? "none" : "opacity 150ms ease-out")
                     image "symbol:icon.close" width=10 height=10 aria-hidden=true
 
         // Composer input row (48pt tall, matching rnmotion.dev COMPOSER constants).
         row height=48 align-items="center" padding-left=6 padding-right=9 gap=4
           // Clean bare + inside the glass composer bar; composer-bar itself serves as the glass popover source for KeysCoverIOS.
           button id="plus-btn" appearance="none" press=onPlusPress retainFocus=true -exact-press-haptic="impact-light" aria-label="Add attachment" testId="plus-btn" width=44 height=44 border-radius=22 background-color="transparent" display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
-            box display="flex" align-items="center" justify-content="center" opacity=(panelOpen ? 0 : 1) translate=(panelOpen ? "16px 0px" : "0px 0px") transition=(reducedMotion ? "none" : "translate -exact-spring(320, 28, 1), opacity 140ms ease-out")
+            box display="flex" align-items="center" justify-content="center" opacity=(plusHidden ? 0 : 1) translate=(plusHidden ? "16px 0px" : "0px 0px") transition=(reducedMotion ? "none" : (plusHidden ? "translate -exact-spring(280, 26.8, 1), opacity 130ms ease-out" : "translate -exact-spring(280, 33.5, 1), opacity 130ms ease-out"))
               image "symbol:icon.plus" width=20 height=20 aria-hidden=true
 
           input id="composer-input" appearance="none" value=draft input=onDraftChange submit=onSend autofocus=true placeholder="Ask ChatGPT" aria-label="Ask ChatGPT" testId="composer-input" flex=1 min-width=0 height=44 font-size="min(1.0625rem, 20px)" color="color.text" border="none" background-color="transparent" outline="none"

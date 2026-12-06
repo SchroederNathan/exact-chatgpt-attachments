@@ -2,17 +2,23 @@
 // + circle well <-> 5-row menu <-> 3-column photo grid / live camera viewfinder.
 use PhotoItem from "./composer.contract"
 
+// Matches rnmotion.dev SPRING.panel ({ duration: 400, dampingRatio: 0.8 }, ~1.5% overshoot)
 style PanelSpringIn
-  -exact-layout-transition="-exact-spring(340, 29, 1)"
+  -exact-layout-transition="-exact-spring(280, 26.8, 1)"
 
+// Matches rnmotion.dev SPRING.panelOut ({ duration: 400, dampingRatio: 1 }, critically damped)
 style PanelSpringOut
-  -exact-layout-transition="-exact-spring(340, 37, 1)"
+  -exact-layout-transition="-exact-spring(280, 33.5, 1)"
 
 style PillSpring
-  -exact-layout-transition="-exact-spring(360, 34, 1)"
+  -exact-layout-transition="-exact-spring(280, 33.5, 1)"
 
 style FlightSpring
-  -exact-layout-transition="-exact-spring(320, 34, 1)"
+  -exact-layout-transition="-exact-spring(280, 33.5, 1)"
+
+keyframes sheet-glyph-in
+  from opacity=0 scale=0.92
+  to opacity=1 scale=1
 
 fn photoCountLabel(n: number): string = n == 1 ? "Add 1 photo" : `Add ${n} photos`
 
@@ -30,6 +36,12 @@ component AttachmentPanel
     panelWidth: number
     panelHeight: number
     panelRadius: number
+    menuWidth: number
+    menuHeight: number
+    sheetTargetLeft: number
+    sheetTargetTop: number
+    sheetTargetW: number
+    sheetTargetH: number
     photos: PhotoItem[]
     photosStatus: string
     selectedIds: string[]
@@ -44,6 +56,7 @@ component AttachmentPanel
     camLifted: bool
     simPreviewSrc: string
     onTogglePopover: action
+    onDismiss: action
     onSelectMenu: action
     onBackToMenu: action
     onTogglePhoto: action
@@ -57,75 +70,88 @@ component AttachmentPanel
   derive isMenu = mode == "menu" and not closing
   derive isPhotos = mode == "photos" and not closing
   derive isCamera = mode == "camera" and not closing
-  derive isWell = mode == "well" or closing
+  derive isWell = mode == "closed" or mode == "well" or closing
   derive showSheetControls = (isPhotos or isCamera) and not closing
   derive selectedCount = selectedIds.length
   derive hasSelection = selectedCount > 0
-  derive cellSlot = (panelWidth - 3) / 3
+  derive cellSlot = (sheetTargetW - 3) / 3
   derive menuInteractive = isMenu and not closing
   derive sheetInteractive = (isPhotos or isCamera) and not closing
-  derive contentOpacity = isWell ? 0 : 1
+  derive menuScale = panelWidth / max(1, menuWidth)
+  derive sheetScale = panelWidth / max(1, sheetTargetW)
   view
-    // Content popover (no role="menu", no inputs) opened from the glass + button:
-    // on iOS, KeysCoverIOS (LLP 1021 s5.4) places this directly over the docked keyboard
-    // while keeping the composer focused and light-dismissing cleanly on outside tap.
-    column id="attachment-sheet" popover="auto" toggle=onTogglePopover testId="attachment-sheet" position="fixed" left=panelLeft top=panelTop width=panelWidth height=panelHeight padding=0 margin=0 border="none" background-color="transparent" overflow="visible" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
-      // Layer 1: Liquid Glass panel material. Never carries overflow:hidden or animated opacity.
-      box position="absolute" inset=0 border-radius=panelRadius backgroundMaterial="glass" -exact-glass-tint="glass.panel" glassInteractive=true pointer-events="none"
+    // Full-viewport transparent content popover (no role="menu", no inputs) opened from composer-bar:
+    // keeping #attachment-sheet full-viewport holds KeysCoverIOS active across well -> menu -> sheet -> collapse & flights
+    // so the real keyboard window never slices off flying photos or the collapsing glass panel.
+    box id="attachment-sheet" popover="auto" toggle=onTogglePopover testId="attachment-sheet" position="fixed" left=0 top=0 width="100%" height="100%" padding=0 margin=0 border="none" background-color="transparent" pointer-events="none" overflow="visible"
+      // Outside tap catcher inside the popover so taps over the keyboard or chat play the full collapse spring.
+      button appearance="none" press=onDismiss retainFocus=true aria-label="Dismiss attachment menu" testId="panel-backdrop" position="absolute" inset=0 background-color="transparent" pointer-events=(closing or mode == "closed" ? "none" : "auto")
 
-      // Layer 2: Clipped interior carrying the menu, photo grid, and camera viewfinder.
-      // Never applies CSS `filter` to the live subtree (which forces rasterization and hides live views);
-      // instead uses a lightweight blur-veil sibling on top during transitions, matching rnmotion.dev.
-      column position="absolute" inset=0 border-radius=panelRadius overflow="hidden" opacity=contentOpacity transition=(reducedMotion ? "none" : "opacity 150ms ease-out")
-        // Menu layer (5 rows, 66pt each, 12pt vertical padding = 354pt total)
-        column position="absolute" left=0 top=0 width="100%" height="100%" padding-top=12 padding-bottom=12 box-sizing="border-box" opacity=(isMenu ? 1 : 0) pointer-events=(menuInteractive ? "auto" : "none") inert=(not menuInteractive) transition=(reducedMotion ? "none" : "opacity 150ms ease-out") testId="attachment-menu"
-          MenuRow(icon="symbol:icon.camera", label="Camera", onPress=onSelectMenu("camera"), testId="menu-camera")
-          MenuRow(icon="symbol:icon.photos", label="Photos", onPress=onSelectMenu("photos"), testId="menu-photos")
-          MenuRow(icon="symbol:icon.paperclip", label="Files", onPress=onSelectMenu("files"), testId="menu-files")
-          MenuRow(icon="symbol:icon.plugins", label="Plugins", onPress=onSelectMenu("plugins"), testId="menu-plugins")
-          MenuRow(icon="symbol:icon.gauge", label="Think harder", onPress=onSelectMenu("think"), testId="menu-think")
+      // Morphing panel container: carries layoutOffset (x/y) for all layers while Layers 1 & 2 carry layoutResize (w/h).
+      box testId="panel-shell" position="absolute" left=panelLeft top=panelTop width=panelWidth height=panelHeight pointer-events=(closing or mode == "closed" ? "none" : "auto") overflow="visible" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
+        // Layer 1: Liquid Glass panel material. Carries its own layout transition so Surface.sizeMaterial() resizes the live UIGlassEffect every frame.
+        box position="absolute" inset=0 border-radius=panelRadius backgroundMaterial="glass" -exact-glass-tint="glass.panel" glassInteractive=true pointer-events="none" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
 
-        // Sheet layer: either Photos grid or Camera viewfinder (activeSheet outlives mode during back-to-menu crossfade)
-        column position="absolute" inset=0 width="100%" height="100%" opacity=(isPhotos or isCamera ? 1 : 0) pointer-events=(sheetInteractive ? "auto" : "none") inert=(not sheetInteractive) transition=(reducedMotion ? "none" : "opacity 150ms ease-out")
-          if activeSheet == "photos"
-            PhotoGridSheet(photos=photos, status=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cellSlot=cellSlot, reducedMotion=reducedMotion, onTogglePhoto=onTogglePhoto, onOpenSettings=onOpenSettings, onUseDemoPhotos=onUseDemoPhotos)
-          else
-            CameraViewfinderSheet(cameraTrack=cameraTrack, cameraStatus=cameraStatus, cameraUnavailable=cameraUnavailable, facing=camFacing, captureSeq=camCaptureSeq, lifted=camLifted, cornerRadius=panelRadius, simPreviewSrc=simPreviewSrc, reducedMotion=reducedMotion, onOpenSettings=onOpenSettings)
+        // Layer 2: Clipped interior. Carries its own layout transition so Surface.clipSurface() resizes the rounded clip mask in lockstep with Layer 1.
+        box position="absolute" inset=0 border-radius=panelRadius overflow="hidden" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
+          // Menu layer: laid out at natural menuWidth x menuHeight and scaled proportionally from top-left with the panel.
+          column position="absolute" left=0 top=0 width=menuWidth height=menuHeight padding-top=12 padding-bottom=12 box-sizing="border-box" transform-origin="0% 0%" scale=menuScale opacity=(isMenu ? 1 : 0) pointer-events=(menuInteractive ? "auto" : "none") inert=(not menuInteractive) transition=(reducedMotion ? "none" : (closing ? "scale -exact-spring(280, 33.5, 1), opacity 110ms ease-out" : "scale -exact-spring(280, 26.8, 1), opacity 150ms ease-out")) testId="attachment-menu"
+            MenuRow(icon="symbol:icon.camera", label="Camera", onPress=onSelectMenu("camera"), testId="menu-camera")
+            MenuRow(icon="symbol:icon.photos", label="Photos", onPress=onSelectMenu("photos"), testId="menu-photos")
+            MenuRow(icon="symbol:icon.paperclip", label="Files", onPress=onSelectMenu("files"), testId="menu-files")
+            MenuRow(icon="symbol:icon.plugins", label="Plugins", onPress=onSelectMenu("plugins"), testId="menu-plugins")
+            MenuRow(icon="symbol:icon.gauge", label="Think harder", onPress=onSelectMenu("think"), testId="menu-think")
 
-        // Transition softening veil (matches AttachmentPanel's blur pulse without rasterizing live views)
-        box position="absolute" inset=0 background-color="color.photo-fill" opacity=(blurPulse and not reducedMotion ? 0.35 : 0) pointer-events="none" transition=(reducedMotion ? "none" : "opacity 160ms ease-out")
+          // Sheet layer: laid out at natural sheetTargetW x sheetTargetH and scaled proportionally from top-left during morph and collapse.
+          column position="absolute" left=0 top=0 width=sheetTargetW height=sheetTargetH transform-origin="0% 0%" scale=sheetScale opacity=(isPhotos or isCamera ? 1 : 0) pointer-events=(sheetInteractive ? "auto" : "none") inert=(not sheetInteractive) transition=(reducedMotion ? "none" : (closing ? "scale -exact-spring(280, 33.5, 1), opacity 130ms ease-out" : "scale -exact-spring(280, 26.8, 1), opacity 150ms ease-out"))
+            if activeSheet == "photos"
+              PhotoGridSheet(photos=photos, status=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cellSlot=cellSlot, reducedMotion=reducedMotion, onTogglePhoto=onTogglePhoto, onOpenSettings=onOpenSettings, onUseDemoPhotos=onUseDemoPhotos)
+            else
+              CameraViewfinderSheet(cameraTrack=cameraTrack, cameraStatus=cameraStatus, cameraUnavailable=cameraUnavailable, facing=camFacing, captureSeq=camCaptureSeq, lifted=camLifted, cornerRadius=panelRadius, simPreviewSrc=simPreviewSrc, reducedMotion=reducedMotion, onOpenSettings=onOpenSettings)
 
-      // Layer 3: Floating Liquid Glass controls outside the clipped container so glass rim & press bulge never clip.
+          // Real dark blur pulse overlay matching rnmotion.dev BlurView(intensity=20, tint="dark") without rasterizing live views.
+          box position="absolute" inset=0 backgroundMaterial="ultra-thin-dark" opacity=(blurPulse and not reducedMotion ? 0.85 : 0) pointer-events="none" transition=(reducedMotion ? "none" : "opacity 160ms ease-out")
+
+      // Layer 3: Floating Liquid Glass controls anchored to the sheet's final bottom rect outside panel-shell so glass rim, press bulge, and bar position never clip or drift during morphs.
       if showSheetControls
-        row position="absolute" left=0 right=0 bottom=14 height=68 padding-left=25 padding-right=25 box-sizing="border-box" align-items="center" justify-content="space-between" z-index=10 glassGroup=24 pointer-events="none" testId="sheet-bar"
+        row position="absolute" left=sheetTargetLeft top=(sheetTargetTop + sheetTargetH - 82) width=sheetTargetW height=68 padding-left=25 padding-right=25 box-sizing="border-box" align-items="center" justify-content="space-between" z-index=10 glassGroup=24 pointer-events="none" testId="sheet-bar"
           // Back to menu (<) circular glass control (46pt, sitting 25pt from left and bottom edges)
           button appearance="none" press=onBackToMenu retainFocus=true -exact-press-haptic="impact-light" aria-label="Back to menu" testId="sheet-back" width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0 pointer-events="auto"
-            image "symbol:icon.chevron-left" width=22 height=22 aria-hidden=true
+            box display="flex" align-items="center" justify-content="center" animation=(reducedMotion ? "none" : "sheet-glyph-in 160ms ease-out both")
+              image "symbol:icon.chevron-left" width=22 height=22 aria-hidden=true
 
           if activeSheet == "photos"
-            // Right-pinned confirm capsule ("All Photos" <-> "Add N photos")
+            // Right-pinned confirm capsule ("All Photos" <-> "Add N photos") with crossfading labels, blue tint, and sprung width
             row flex=1 justify-content="flex-end" align-items="center" pointer-events="none"
-              button appearance="none" press=onConfirmPhotos retainFocus=true -exact-press-haptic="impact-medium" aria-label=(hasSelection ? photoCountLabel(selectedCount) : "All Photos") testId="confirm-pill" height=43 padding-left=22 padding-right=22 border-radius=22 backgroundMaterial="glass" -exact-glass-tint=(hasSelection ? "glass.accent" : "glass.control") glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" pointer-events="auto" class=(reducedMotion ? none : PillSpring)
-                text (hasSelection ? photoCountLabel(selectedCount) : "All Photos") font-size="min(1.0625rem, 22px)" font-weight=600 color="color.text" font-variant-numeric="tabular-nums" white-space="nowrap" testId="confirm-pill-label"
+              button appearance="none" press=onConfirmPhotos retainFocus=true -exact-press-haptic="impact-medium" aria-label=(hasSelection ? photoCountLabel(selectedCount) : "All Photos") testId="confirm-pill" position="relative" height=43 padding-left=22 padding-right=22 border-radius=22 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" pointer-events="auto" class=(reducedMotion ? none : PillSpring)
+                // Blue tint layer crossfading over 160ms inside the glass capsule
+                box position="absolute" inset=0 border-radius=22 background-color="color.accent-glass" opacity=(hasSelection ? 1 : 0) transition=(reducedMotion ? "none" : "opacity 160ms ease-out") pointer-events="none"
+                // In-flow sizer text drives the capsule's sprung width cleanly without clipping
+                text (hasSelection ? photoCountLabel(selectedCount) : "All Photos") font-size="min(1.0625rem, 22px)" font-weight=600 color="color.text" font-variant-numeric="tabular-nums" white-space="nowrap" opacity=0 pointer-events="none" testId="confirm-pill-label"
+                // Crossfading visible labels
+                box position="absolute" inset=0 display="flex" align-items="center" justify-content="center" opacity=(hasSelection ? 0 : 1) transition=(reducedMotion ? "none" : "opacity 160ms ease-out") pointer-events="none" aria-hidden=true
+                  text "All Photos" font-size="min(1.0625rem, 22px)" font-weight=600 color="color.text" font-variant-numeric="tabular-nums" white-space="nowrap" animation=(reducedMotion ? "none" : "sheet-glyph-in 160ms ease-out both")
+                box position="absolute" inset=0 display="flex" align-items="center" justify-content="center" opacity=(hasSelection ? 1 : 0) transition=(reducedMotion ? "none" : "opacity 160ms ease-out") pointer-events="none" aria-hidden=true
+                  text photoCountLabel(max(1, selectedCount)) font-size="min(1.0625rem, 22px)" font-weight=600 color="color.text" font-variant-numeric="tabular-nums" white-space="nowrap"
           else
             // Camera controls: centered 68pt shutter ring (58pt white disc inside 5pt glass ring) + right 46pt (...) unfolding Flip & Flash
             button appearance="none" press=onCapture retainFocus=true -exact-press-haptic="impact-medium" aria-label="Take photo" testId="camera-shutter" width=68 height=68 border-radius=34 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" flex-shrink=0 pointer-events="auto"
-              box width=58 height=58 border-radius=29 background-color="color.text" pointer-events="none"
+              box width=58 height=58 border-radius=29 background-color="color.text" pointer-events="none" animation=(reducedMotion ? "none" : "sheet-glyph-in 160ms ease-out both")
 
             box position="relative" width=46 height=46 flex-shrink=0 overflow="visible" pointer-events="none"
-              // Option 2 (Flash): unfolds 112pt upward out of (...)
-              button appearance="none" press=onToggleFlash retainFocus=true -exact-press-haptic="selection" aria-label=(camFlash == "off" ? "Turn flash on" : "Turn flash off") testId="camera-flash" position="absolute" left=0 top=0 width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint=(camFlash == "flash" ? "glass.accent" : "glass.control") glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" translate=(camOptionsOpen ? "0px -112px" : "0px 0px") scale=(camOptionsOpen ? 1 : 0.35) opacity=(camOptionsOpen ? 1 : 0) pointer-events=(camOptionsOpen ? "auto" : "none") inert=(not camOptionsOpen) transition=(reducedMotion ? "none" : (camOptionsOpen ? "translate -exact-spring(340, 29, 1), scale -exact-spring(340, 29, 1), opacity 140ms ease-out" : "translate -exact-spring(340, 37, 1), scale -exact-spring(340, 37, 1), opacity 120ms ease-out"))
+              // Option 2 (Flash): unfolds 112pt upward out of (...) on SPRING.panel / SPRING.panelOut
+              button appearance="none" press=onToggleFlash retainFocus=true -exact-press-haptic="selection" aria-label=(camFlash == "off" ? "Turn flash on" : "Turn flash off") testId="camera-flash" position="absolute" left=0 top=0 width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint=(camFlash == "flash" ? "glass.accent" : "glass.control") glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" translate=(camOptionsOpen ? "0px -112px" : "0px 0px") scale=(camOptionsOpen ? 1 : 0.35) opacity=(camOptionsOpen ? 1 : 0) pointer-events=(camOptionsOpen ? "auto" : "none") inert=(not camOptionsOpen) transition=(reducedMotion ? "none" : (camOptionsOpen ? "translate -exact-spring(280, 26.8, 1), scale -exact-spring(280, 26.8, 1), opacity 140ms ease-out" : "translate -exact-spring(280, 33.5, 1), scale -exact-spring(280, 33.5, 1), opacity 120ms ease-out"))
                 image (camFlash == "off" ? "symbol:icon.flash-off" : "symbol:icon.flash") width=22 height=22 aria-hidden=true
 
-              // Option 1 (Flip camera): unfolds 56pt upward out of (...)
-              button appearance="none" press=onFlipCamera retainFocus=true -exact-press-haptic="selection" aria-label="Flip camera" testId="camera-flip" position="absolute" left=0 top=0 width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" translate=(camOptionsOpen ? "0px -56px" : "0px 0px") scale=(camOptionsOpen ? 1 : 0.35) opacity=(camOptionsOpen ? 1 : 0) pointer-events=(camOptionsOpen ? "auto" : "none") inert=(not camOptionsOpen) transition=(reducedMotion ? "none" : (camOptionsOpen ? "translate -exact-spring(340, 29, 1), scale -exact-spring(340, 29, 1), opacity 140ms ease-out" : "translate -exact-spring(340, 37, 1), scale -exact-spring(340, 37, 1), opacity 120ms ease-out"))
+              // Option 1 (Flip camera): unfolds 56pt upward out of (...) on SPRING.panel / SPRING.panelOut
+              button appearance="none" press=onFlipCamera retainFocus=true -exact-press-haptic="selection" aria-label="Flip camera" testId="camera-flip" position="absolute" left=0 top=0 width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" translate=(camOptionsOpen ? "0px -56px" : "0px 0px") scale=(camOptionsOpen ? 1 : 0.35) opacity=(camOptionsOpen ? 1 : 0) pointer-events=(camOptionsOpen ? "auto" : "none") inert=(not camOptionsOpen) transition=(reducedMotion ? "none" : (camOptionsOpen ? "translate -exact-spring(280, 26.8, 1), scale -exact-spring(280, 26.8, 1), opacity 140ms ease-out" : "translate -exact-spring(280, 33.5, 1), scale -exact-spring(280, 33.5, 1), opacity 120ms ease-out"))
                 image "symbol:icon.camera-flip" width=22 height=22 aria-hidden=true
 
               // (...) <-> (X) toggle button
               button appearance="none" press=onToggleCamOptions retainFocus=true -exact-press-haptic="impact-light" aria-label=(camOptionsOpen ? "Hide camera options" : "Camera options") aria-expanded=camOptionsOpen testId="camera-more" position="absolute" left=0 top=0 width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" pointer-events="auto"
                 box position="absolute" display="flex" align-items="center" justify-content="center" opacity=(camOptionsOpen ? 0 : 1) transition=(reducedMotion ? "none" : "opacity 140ms ease-out")
-                  image "symbol:icon.ellipsis" width=22 height=22 aria-hidden=true
-                box position="absolute" display="flex" align-items="center" justify-content="center" opacity=(camOptionsOpen ? 1 : 0) rotate=(camOptionsOpen ? 0 : -90) transition=(reducedMotion ? "none" : "opacity 150ms ease-out, rotate -exact-spring(340, 30, 1)")
+                  image "symbol:icon.ellipsis" width=22 height=22 aria-hidden=true animation=(reducedMotion ? "none" : "sheet-glyph-in 160ms ease-out both")
+                box position="absolute" display="flex" align-items="center" justify-content="center" opacity=(camOptionsOpen ? 1 : 0) rotate=(camOptionsOpen ? 0 : -90) transition=(reducedMotion ? "none" : "opacity 150ms ease-out, rotate -exact-spring(280, 28, 1)")
                   image "symbol:icon.close" width=20 height=20 aria-hidden=true
 
 component MenuRow

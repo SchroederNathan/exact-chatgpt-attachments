@@ -41,12 +41,16 @@ component App
   state sidebarOpen = true
   state draft = ""
   state attachments: PhotoItem[] = []
+  state retainedAttachments: PhotoItem[] = []
+  state clearingStrip = false
 
   // Attachment panel state machine
   state panelMode = "closed"
   state activeSheet = "photos"
   state panelClosing = false
+  state plusHidden = false
   state plusLeadPending = false
+  state plusReturnPending = false
   state openingWell = false
   state blurPulse = false
   state useDemoPhotos = false
@@ -73,7 +77,8 @@ component App
   state camLifted = false
   state cameraUnavailable = false
 
-  // Query device photo library only after the user explicitly opens Photos (avoids cold-launch person-required error)
+  // Preload device photo library on the first user gesture (+ tap) once granted so real photos decode
+  // while the menu is open (zero flash on Photos tap) while never violating cold-launch person-required.
   derive wantsLibrary = photoStatus.available and not useDemoPhotos and photosRequested
   resource library = photoAssets(limit=60) when wantsLibrary as shape PhotoAssetList else empty()
 
@@ -154,27 +159,37 @@ component App
   derive cameraLeft = isBookFold ? paneMinX : (isLandscapeWide ? clampNum(effComposerLeft - 36, 12, max(12, viewport.width - cameraWidth - 12)) : ((isShortLandscape or isLaptopFold) ? round((viewport.width - cameraWidth) / 2) : photosLeft))
   derive cameraTop = isLandscapeWide ? clampNum(round((fullHeight - cameraHeight) / 2) + 18, 56, max(56, fullHeight - cameraHeight - 20)) : (isLaptopFold ? 56 : (isShortLandscape ? round((fullHeight - cameraHeight) / 2) : photosTop))
 
-  derive isWellState = panelMode == "well" or panelClosing
+  derive isWellState = panelMode == "closed" or panelMode == "well" or panelClosing
   derive panelWidth = isWellState ? 34 : (panelMode == "photos" ? photosWidth : (panelMode == "camera" ? cameraWidth : menuWidth))
   derive panelHeight = isWellState ? 34 : (panelMode == "photos" ? photosHeight : (panelMode == "camera" ? cameraHeight : menuHeight))
   derive panelLeft = isWellState ? clampNum(effAnchorX - 17, 4, max(4, viewport.width - 38)) : (panelMode == "photos" ? photosLeft : (panelMode == "camera" ? cameraLeft : menuLeft))
   derive panelTop = isWellState ? clampNum(effAnchorY - 17, 4, max(4, fullHeight - 38)) : (panelMode == "photos" ? photosTop : (panelMode == "camera" ? cameraTop : menuTop))
   derive panelRadius = isWellState ? 17 : (panelMode == "menu" ? 46 : ((isLandscapeWide or isShortLandscape) and panelMode == "camera" ? 46 : 52))
+  derive sheetTargetLeft = activeSheet == "photos" ? photosLeft : cameraLeft
+  derive sheetTargetTop = activeSheet == "photos" ? photosTop : cameraTop
+  derive sheetTargetW = activeSheet == "photos" ? photosWidth : cameraWidth
+  derive sheetTargetH = activeSheet == "photos" ? photosHeight : cameraHeight
+  derive isFlying = panelClosing and (liftedIds.length > 0 or camLifted)
+  derive displayedAttachments = attachments.length > 0 ? attachments : retainedAttachments
 
-  derive panelOpen = panelMode != "closed" and not panelClosing or plusLeadPending
-
-  // Tasks for lead-in, spring expansion from + circle, blur pulse, and close settlement
+  // Tasks for + lead-in/return, spring expansion from + circle, blur pulse, strip retention, and close settlement
   task leadOpen when plusLeadPending
     after(30, mountWell)
 
+  task leadReturnPlus when plusReturnPending
+    after(30, returnPlus)
+
   task expandWell when openingWell
-    after(16, arriveMenu)
+    after(20, arriveMenu)
 
   task clearBlur when blurPulse
     after(60, endBlur)
 
   task closeSettle when panelClosing
-    after(360, finishClose)
+    after(380, finishClose)
+
+  task clearRetained when clearingStrip
+    after(340, finishStripClose)
 
   action editDraft(v: string)
     draft = v
@@ -186,11 +201,15 @@ component App
     activeChatId = id
     draft = ""
     attachments = []
+    retainedAttachments = []
+    clearingStrip = false
 
   action startNewChat
     activeChatId = "new"
     draft = ""
     attachments = []
+    retainedAttachments = []
+    clearingStrip = false
 
   action pickSuggestion(label: string)
     draft = label
@@ -214,6 +233,10 @@ component App
         anchorViewportH = viewport.height
         anchorKeyboardH = viewport.keyboardHeight
       haptic("impact-light")
+      if photoStatus.available and photoStatus.state == "granted" and not useDemoPhotos
+        photosRequested = true
+      plusReturnPending = false
+      plusHidden = true
       if reducedMotion
         panelMode = "menu"
         panelClosing = false
@@ -232,6 +255,10 @@ component App
       openingWell = true
       showPopover("attachment-sheet", source="composer-bar")
 
+  action returnPlus
+    plusReturnPending = false
+    plusHidden = false
+
   action arriveMenu
     if openingWell and panelMode == "well"
       openingWell = false
@@ -239,6 +266,11 @@ component App
 
   action endBlur
     blurPulse = false
+
+  action finishStripClose
+    clearingStrip = false
+    if attachments.length == 0
+      retainedAttachments = []
 
   action dismissPanel
     plusLeadPending = false
@@ -254,12 +286,15 @@ component App
       else
         panelClosing = true
         blurPulse = true
+        plusReturnPending = true
 
   action finishClose
     panelClosing = false
     panelMode = "closed"
     openingWell = false
     plusLeadPending = false
+    plusReturnPending = false
+    plusHidden = false
     blurPulse = false
     camOptionsOpen = false
     selectedIds = []
@@ -271,6 +306,8 @@ component App
   action onPopoverToggle(e: ToggleEvent)
     if e.newState == "closed" and panelMode != "closed"
       plusLeadPending = false
+      plusReturnPending = false
+      plusHidden = false
       openingWell = false
       panelClosing = false
       panelMode = "closed"
@@ -338,14 +375,18 @@ component App
     let resolved = picked.map(id => first(activePhotos.filter(p => p.id == id))).filter(opt => match opt { case some(x) => true, case none => false }).map(opt => match opt { case some(x) => x, case none => PhotoItem(id="", src="", label="", badge="") })
     if resolved.length > 0
       haptic("impact-medium")
+      let next = attachments.concat(resolved)
       liftedIds = resolved.map(p => p.id)
-      attachments = attachments.concat(resolved)
+      attachments = next
+      retainedAttachments = next
+      clearingStrip = false
       selectedIds = []
       if reducedMotion
         finishClose()
       else
         panelClosing = true
         blurPulse = true
+        plusReturnPending = true
 
   action onCapture
     if cameraTrack != ""
@@ -355,8 +396,11 @@ component App
       haptic("impact-medium")
       let id = `cam-${camCaptureSeq}`
       let captured = PhotoItem(id=id, src=simPreviewSrc, label="Captured photo", badge="")
+      let next = attachments.concat([captured])
       camLifted = true
-      attachments = attachments.concat([captured])
+      attachments = next
+      retainedAttachments = next
+      clearingStrip = false
       camCaptureSeq = camCaptureSeq + 1
       camOptionsOpen = false
       if reducedMotion
@@ -364,14 +408,18 @@ component App
       else
         panelClosing = true
         blurPulse = true
+        plusReturnPending = true
 
   action onCamCaptured
     match camShot
       case some(photo)
         let id = `cam-${camCaptureSeq}`
         let captured = PhotoItem(id=id, src=photo.path, label="Captured photo", badge="")
+        let next = attachments.concat([captured])
         camLifted = true
-        attachments = attachments.concat([captured])
+        attachments = next
+        retainedAttachments = next
+        clearingStrip = false
         camCaptureSeq = camCaptureSeq + 1
         camOptionsOpen = false
         if cameraTrack != ""
@@ -382,6 +430,7 @@ component App
         else
           panelClosing = true
           blurPulse = true
+          plusReturnPending = true
       case none
         camLifted = false
 
@@ -407,13 +456,28 @@ component App
     useDemoPhotos = true
 
   action removeAttachment(id: string)
-    attachments = attachments.filter(p => p.id != id)
+    let next = attachments.filter(p => p.id != id)
+    attachments = next
+    if next.length > 0
+      retainedAttachments = next
+      clearingStrip = false
+    else if reducedMotion
+      retainedAttachments = []
+      clearingStrip = false
+    else
+      clearingStrip = true
 
   action sendNow
     if draft.trim() != "" or attachments.length > 0
+      let hadPhotos = attachments.length > 0
       send sent = sendMessage(activeChatId, draft.trim(), attachments.map(p => p.src))
       draft = ""
       attachments = []
+      if hadPhotos and not reducedMotion
+        clearingStrip = true
+      else
+        retainedAttachments = []
+        clearingStrip = false
       haptic("impact-light")
     focus("composer-input")
 
@@ -421,6 +485,8 @@ component App
     send cleared = clearChat(activeChatId)
     draft = ""
     attachments = []
+    retainedAttachments = []
+    clearingStrip = false
 
   view
     main navigationKey=`${top(nav).id}` interactive-widget="resizes-content" viewport-fit="cover" color-scheme="dark" width="100%" height="100%" background-color="color.background" color="color.text" font-family="system-ui" testId="app"
@@ -469,7 +535,7 @@ component App
               box flex=1 min-height=0
 
             // Composer pinned cleanly at the bottom above keyboard / safe area
-            ComposerBar(draft=draft, attachments=attachments, panelOpen=panelOpen, isWide=isWide, hasMessages=(messages.length > 0), reducedMotion=reducedMotion, onDraftChange=editDraft, onPlusPress=onPlusPress, onRemoveAttachment=removeAttachment, onSend=sendNow, onPickSuggestion=pickSuggestion)
+            ComposerBar(draft=draft, attachments=displayedAttachments, stripOpen=(attachments.length > 0), plusHidden=plusHidden, isFlying=isFlying, isWide=isWide, hasMessages=(messages.length > 0), reducedMotion=reducedMotion, onDraftChange=editDraft, onPlusPress=onPlusPress, onRemoveAttachment=removeAttachment, onSend=sendNow, onPickSuggestion=pickSuggestion)
 
           // Single continuous morphing Liquid Glass attachment popover (over-keyboard on iOS)
-          AttachmentPanel(mode=panelMode, activeSheet=activeSheet, closing=panelClosing, blurPulse=blurPulse, reducedMotion=reducedMotion, panelLeft=panelLeft, panelTop=panelTop, panelWidth=panelWidth, panelHeight=panelHeight, panelRadius=panelRadius, photos=activePhotos, photosStatus=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cameraTrack=cameraTrack, cameraStatus=camStatus.state, cameraUnavailable=isCameraFallback, camFacing=camFacing, camFlash=camFlash, camOptionsOpen=camOptionsOpen, camCaptureSeq=camCaptureSeq, camLifted=camLifted, simPreviewSrc=simPreviewSrc, onTogglePopover=onPopoverToggle, onSelectMenu=onSelectMenu, onBackToMenu=onBackToMenu, onTogglePhoto=togglePhoto, onConfirmPhotos=confirmPhotos, onOpenSettings=openSystemSettings, onUseDemoPhotos=enableDemoPhotos, onCapture=onCapture, onToggleCamOptions=toggleCamOptions, onFlipCamera=flipCamera, onToggleFlash=toggleFlash)
+          AttachmentPanel(mode=panelMode, activeSheet=activeSheet, closing=panelClosing, blurPulse=blurPulse, reducedMotion=reducedMotion, panelLeft=panelLeft, panelTop=panelTop, panelWidth=panelWidth, panelHeight=panelHeight, panelRadius=panelRadius, menuWidth=menuWidth, menuHeight=menuHeight, sheetTargetLeft=sheetTargetLeft, sheetTargetTop=sheetTargetTop, sheetTargetW=sheetTargetW, sheetTargetH=sheetTargetH, photos=activePhotos, photosStatus=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cameraTrack=cameraTrack, cameraStatus=camStatus.state, cameraUnavailable=isCameraFallback, camFacing=camFacing, camFlash=camFlash, camOptionsOpen=camOptionsOpen, camCaptureSeq=camCaptureSeq, camLifted=camLifted, simPreviewSrc=simPreviewSrc, onTogglePopover=onPopoverToggle, onDismiss=dismissPanel, onSelectMenu=onSelectMenu, onBackToMenu=onBackToMenu, onTogglePhoto=togglePhoto, onConfirmPhotos=confirmPhotos, onOpenSettings=openSystemSettings, onUseDemoPhotos=enableDemoPhotos, onCapture=onCapture, onToggleCamOptions=toggleCamOptions, onFlipCamera=flipCamera, onToggleFlash=toggleFlash)
