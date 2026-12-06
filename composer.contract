@@ -42,8 +42,8 @@ component ComposerBar
   view
     column width="100%" box-sizing="border-box" padding-left=sideMargin padding-right=sideMargin
       // Suggestion rows collapse out of the way as the attachment strip grows up.
-      column height=(showSuggestions ? (isWide ? 132 : 96) : 0) opacity=(showSuggestions ? 1 : 0) overflow="hidden" inert=(not showSuggestions) class=(reducedMotion ? none : SuggestionsMotion) testId="suggestions"
-        column padding-left=16 padding-right=16 padding-bottom=14 gap=(isWide ? 14 : 18)
+      column height=(showSuggestions ? (isWide ? 140 : 96) : 0) opacity=(showSuggestions ? 1 : 0) overflow="hidden" inert=(not showSuggestions) class=(reducedMotion ? none : SuggestionsMotion) testId="suggestions"
+        column padding-left=16 padding-right=16 padding-bottom=8 gap=0
           if isWide
             SuggestionRow(icon="symbol:bag", label="Get holiday deal alerts", wide=true, onPress=onPickSuggestion("Get holiday deal alerts"), testId="suggestion-1")
             SuggestionRow(icon="symbol:photo", label="Create an image or sticker", wide=true, onPress=onPickSuggestion("Create an image or sticker"), testId="suggestion-2")
@@ -59,24 +59,24 @@ component ComposerBar
           scroll overflow-x="auto" overflow-y="hidden" scrollbar-width="none" padding-top=8 padding-left=8 padding-right=8 padding-bottom=7
             row gap=7 align-items="center"
               for photo, idx in attachments key=photo.id
-                column width=115 height=115 flex-shrink=0 border-radius=18 overflow="hidden" position="relative" background-color="color.photo-fill" class=(reducedMotion ? none : ThumbMotion) testId=`composer-thumb-${idx}`
+                column width=115 height=115 flex-shrink=0 border-radius=18 position="relative" background-color="color.photo-fill" class=(reducedMotion ? none : ThumbMotion) testId=`composer-thumb-${idx}`
                   image photo.src alt=photo.label sharedElement=`attach-${photo.id}` class=(reducedMotion ? none : ThumbFlight) width="100%" height="100%" border-radius=18 object-fit="cover"
-                  button appearance="none" press=onRemoveAttachment(photo.id) retainFocus=true aria-label=`Remove ${photo.label}` testId=`remove-thumb-${idx}` position="absolute" top=6 right=6 width=20 height=20 border-radius=10 background-color="color.remove-bg" display="flex" align-items="center" justify-content="center" color="color.text" opacity=(panelOpen ? 0 : 1) transition=(reducedMotion ? "none" : "opacity 160ms ease-out")
+                  button appearance="none" press=onRemoveAttachment(photo.id) retainFocus=true aria-label=`Remove ${photo.label}` testId=`remove-thumb-${idx}` position="absolute" top=6 right=6 width=20 height=20 border-radius=10 -exact-hit-slop="12px" background-color="color.remove-bg" display="flex" align-items="center" justify-content="center" color="color.text" opacity=(panelOpen ? 0 : 1) transition=(reducedMotion ? "none" : "opacity 160ms ease-out")
                     image "symbol:icon.close" width=10 height=10 aria-hidden=true
 
         // Composer input row (48pt tall, matching rnmotion.dev COMPOSER constants).
-        row height=48 align-items="center" padding-left=12 padding-right=9 gap=8
+        row height=48 align-items="center" padding-left=6 padding-right=9 gap=4
           // Clean bare + inside the glass composer bar; composer-bar itself serves as the glass popover source for KeysCoverIOS.
-          button id="plus-btn" appearance="none" press=onPlusPress retainFocus=true -exact-press-haptic="impact-light" aria-label="Add attachment" testId="plus-btn" width=32 height=32 border-radius=16 background-color="transparent" display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
+          button id="plus-btn" appearance="none" press=onPlusPress retainFocus=true -exact-press-haptic="impact-light" aria-label="Add attachment" testId="plus-btn" width=44 height=44 border-radius=22 background-color="transparent" display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
             box display="flex" align-items="center" justify-content="center" opacity=(panelOpen ? 0 : 1) translate=(panelOpen ? "16px 0px" : "0px 0px") transition=(reducedMotion ? "none" : "translate -exact-spring(320, 28, 1), opacity 140ms ease-out")
               image "symbol:icon.plus" width=20 height=20 aria-hidden=true
 
           input id="composer-input" appearance="none" value=draft input=onDraftChange submit=onSend autofocus=true placeholder="Ask ChatGPT" aria-label="Ask ChatGPT" testId="composer-input" flex=1 min-width=0 height=44 font-size="min(1.0625rem, 20px)" color="color.text" border="none" background-color="transparent" outline="none"
 
-          button appearance="none" press=onPickSuggestion("Describe the attached photo") retainFocus=true aria-label="Dictate" testId="mic-btn" width=34 height=34 border-radius=17 display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
+          button appearance="none" press=onPickSuggestion("Describe the attached photo") retainFocus=true aria-label="Dictate" testId="mic-btn" width=44 height=44 border-radius=22 margin-right=3 display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
             image "symbol:icon.mic" width=20 height=20 aria-hidden=true
 
-          button appearance="none" press=onSend retainFocus=true -exact-press-haptic="impact-light" aria-label=(canSend ? "Send" : "Voice mode") testId="send-btn" width=30 height=30 border-radius=15 background-color="color.text" color="color.background" display="flex" align-items="center" justify-content="center" flex-shrink=0
+          button appearance="none" press=onSend retainFocus=true -exact-press-haptic="impact-light" aria-label=(canSend ? "Send" : "Voice mode") testId="send-btn" width=30 height=30 border-radius=15 -exact-hit-slop="7px" background-color="color.text" color="color.background" display="flex" align-items="center" justify-content="center" flex-shrink=0
             image (canSend ? "symbol:icon.arrow-up" : "symbol:icon.audio-lines") width=18 height=18 aria-hidden=true
 
 component SuggestionRow
@@ -87,7 +87,7 @@ component SuggestionRow
     onPress: action
     testId: string
   view
-    button appearance="none" press=onPress retainFocus=true testId=testId display="flex" flex-direction="row" align-items="center" gap=14 padding=0 background-color="transparent" color="color.text-secondary" text-align="left"
+    button appearance="none" press=onPress retainFocus=true testId=testId width="100%" min-height=44 display="flex" flex-direction="row" align-items="center" gap=14 padding=0 background-color="transparent" color="color.text-secondary" text-align="left"
       if wide
         image icon width=20 height=20 color="color.text-secondary" aria-hidden=true
       else

@@ -202,7 +202,7 @@ component App
       if btn.width > 0
         anchorX = round(btn.x + btn.width / 2)
         anchorY = round(btn.y + btn.height / 2)
-        composerLeft = round(btn.x - 10)
+        composerLeft = round(btn.x - 6)
         anchorViewportW = viewport.width
         anchorViewportH = viewport.height
         anchorKeyboardH = viewport.keyboardHeight
@@ -435,19 +435,19 @@ component App
             row height=52 align-items="center" justify-content="space-between" padding-left=(isWide ? 20 : 14) padding-right=(isWide ? 20 : 14) flex-shrink=0
               row align-items="center" gap=10
                 if isWide and not sidebarOpen
-                  button appearance="none" press=toggleSidebar aria-label="Show sidebar" testId="sidebar-expand" width=36 height=36 border-radius=18 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text"
+                  button appearance="none" press=toggleSidebar aria-label="Show sidebar" testId="sidebar-expand" width=36 height=36 border-radius=18 -exact-hit-slop="4px" backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text"
                     image "symbol:icon.sidebar" width=18 height=18 aria-hidden=true
                 if isWide
-                  button appearance="none" press=startNewChat testId="upgrade-pill" height=36 padding-left=14 padding-right=16 border-radius=18 backgroundMaterial="glass" -exact-glass-tint="glass.upgrade" glassInteractive=true display="flex" flex-direction="row" align-items="center" gap=6 color="color.upgrade-text"
+                  button appearance="none" press=startNewChat testId="upgrade-pill" height=36 padding-left=14 padding-right=16 border-radius=18 -exact-hit-slop="4px 0px" backgroundMaterial="glass" -exact-glass-tint="glass.upgrade" glassInteractive=true display="flex" flex-direction="row" align-items="center" gap=6 color="color.upgrade-text"
                     image "symbol:sparkles" font-size="min(0.9375rem, 20px)" aria-hidden=true
                     text "Upgrade" font-size="min(0.9375rem, 20px)" font-weight=600 color="color.upgrade-text"
                 else
                   text "ChatGPT" font-size="min(1.125rem, 24px)" font-weight=600 color="color.text" letter-spacing="-0.3px"
               row align-items="center" gap=8
                 if messages.length > 0
-                  button appearance="none" press=clearThread aria-label="Clear thread" testId="clear-thread" height=34 padding-left=12 padding-right=12 border-radius=17 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text-secondary"
+                  button appearance="none" press=clearThread aria-label="Clear thread" testId="clear-thread" height=34 padding-left=12 padding-right=12 border-radius=17 -exact-hit-slop="5px 0px" backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text-secondary"
                     text "Clear" font-size="min(0.8125rem, 18px)" font-weight=500 color="color.text-secondary"
-                button appearance="none" press=startNewChat aria-label="Temporary chat" testId="temp-chat-btn" width=36 height=36 border-radius=18 backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text"
+                button appearance="none" press=startNewChat aria-label="Temporary chat" testId="temp-chat-btn" width=36 height=36 border-radius=18 -exact-hit-slop="4px" backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text"
                   image "symbol:icon.temp-chat" width=19 height=19 aria-hidden=true
 
             // Transcript or empty flex spacer keeping composer pinned cleanly above keyboard
@@ -458,7 +458,11 @@ component App
                     if m.photos.length > 0
                       row gap=6 flex-wrap="wrap" justify-content="flex-end" margin-bottom=(m.body != "" ? 6 : 0) max-width="82%"
                         for src, idx in m.photos key=`${m.id}-${idx}`
-                          image src alt="Attached photo" width=115 height=115 border-radius=18 object-fit="cover" background-color="color.photo-fill"
+                          if not src.startsWith("photos:") or photoStatus.state == "granted"
+                            image src alt="Attached photo" width=115 height=115 border-radius=18 object-fit="cover" background-color="color.photo-fill"
+                          else
+                            box width=115 height=115 border-radius=18 background-color="color.surface-raised" display="flex" align-items="center" justify-content="center" color="color.text-secondary"
+                              image "symbol:icon.photos" width=28 height=28 aria-hidden=true
                     if m.body != ""
                       text m.body padding="10px 14px" border-radius=18 max-width="82%" font-size="1rem" line-height=1.375 white-space="pre-wrap" overflow-wrap="break-word" background-color=(m.role == "user" ? "color.bubble-user" : "color.bubble-assistant") color="color.text"
             else
