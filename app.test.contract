@@ -1,12 +1,87 @@
-test "composer sends a message and persists it across reload"
+test "attachment menu opens, selects photos, flies them into composer, and sends"
   clock data
   expect tree has "composer-bar"
   expect tree has "plus-btn"
-  type "composer-input" "Hello from Exact"
+  tap "plus-btn"
+  clock +60
+  clock settle
+  expect state panelMode == "menu"
+  expect tree has "menu-camera"
+  expect tree has "menu-photos"
+  expect tree has "menu-files"
+  expect tree has "menu-plugins"
+  expect tree has "menu-think"
+
+  tap "menu-photos"
+  clock +80
+  clock settle
+  expect state panelMode == "photos"
+  expect tree has "photo-grid"
+  expect text "confirm-pill-label" == "All Photos"
+
+  tap "photo-cell-sample-01"
+  expect text "confirm-pill-label" == "Add 1 photo"
+  tap "photo-cell-sample-02"
+  expect text "confirm-pill-label" == "Add 2 photos"
+
+  tap "confirm-pill"
+  clock +400
+  clock settle
+  expect state panelMode == "closed"
+  expect tree has "composer-thumb-sample-01"
+  expect tree has "composer-thumb-sample-02"
+
+  tap "remove-thumb-sample-01"
+  clock settle
+  expect tree missing "composer-thumb-sample-01"
+  expect tree has "composer-thumb-sample-02"
+
+  type "composer-input" "Look at this shot"
   tap "send-btn"
   clock data
   expect tree has "transcript"
-  expect text "msg-m-1" == "Hello from Exact"
+  expect text "msg-m-1" == "Look at this shot"
   reload
   clock data
-  expect text "msg-m-1" == "Hello from Exact"
+  expect text "msg-m-1" == "Look at this shot"
+
+test "camera sheet unfolds options, toggles flip and flash, and captures into composer"
+  prefer permission.camera granted
+  prefer extension camera.picture={"path":"assets/photos/sample-01.jpg"}
+  clock data
+  tap "plus-btn"
+  clock +60
+  clock settle
+  expect state panelMode == "menu"
+
+  tap "menu-camera"
+  clock data
+  clock +80
+  clock settle
+  expect state panelMode == "camera"
+  expect tree has "camera-sheet"
+  expect tree has "camera-shutter"
+
+  tap "camera-more"
+  clock settle
+  expect state camOptionsOpen == true
+  tap "camera-flip"
+  expect state camFacing == "user"
+  tap "camera-flash"
+  expect state camFlash == "flash"
+
+  tap "sheet-back"
+  clock +80
+  clock settle
+  expect state panelMode == "menu"
+
+  tap "menu-camera"
+  clock data
+  clock +80
+  clock settle
+  tap "camera-shutter"
+  clock data
+  clock +400
+  clock settle
+  expect state panelMode == "closed"
+  expect tree has "composer-thumb-cam-1"

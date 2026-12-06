@@ -1,0 +1,229 @@
+// Single continuous Liquid Glass attachment panel:
+// + circle well <-> 5-row menu <-> 3-column photo grid / live camera viewfinder.
+use PhotoItem from "./composer.contract"
+
+style PanelSpringIn
+  -exact-layout-transition="-exact-spring(340, 29, 1)"
+
+style PanelSpringOut
+  -exact-layout-transition="-exact-spring(340, 37, 1)"
+
+style PillSpring
+  -exact-layout-transition="-exact-spring(360, 34, 1)"
+
+style FlightSpring
+  -exact-layout-transition="-exact-spring(320, 34, 1)"
+
+fn photoCountLabel(n: number): string = n == 1 ? "Add 1 photo" : `Add ${n} photos`
+
+fn selectionOrder(ids: string[], target: string): number = ids.indexOf(target) + 1
+
+component AttachmentPanel
+  props
+    mode: string
+    activeSheet: string
+    closing: bool
+    blurPulse: bool
+    reducedMotion: bool
+    panelLeft: number
+    panelTop: number
+    panelWidth: number
+    panelHeight: number
+    panelRadius: number
+    photos: PhotoItem[]
+    photosStatus: string
+    selectedIds: string[]
+    liftedIds: string[]
+    cameraTrack: string
+    cameraStatus: string
+    cameraUnavailable: bool
+    camFacing: string
+    camFlash: string
+    camOptionsOpen: bool
+    camCaptureSeq: number
+    camLifted: bool
+    simPreviewSrc: string
+    onTogglePopover: action
+    onSelectMenu: action
+    onBackToMenu: action
+    onTogglePhoto: action
+    onConfirmPhotos: action
+    onOpenSettings: action
+    onUseDemoPhotos: action
+    onCapture: action
+    onToggleCamOptions: action
+    onFlipCamera: action
+    onToggleFlash: action
+  derive isMenu = mode == "menu" and not closing
+  derive isPhotos = mode == "photos" and not closing
+  derive isCamera = mode == "camera" and not closing
+  derive isWell = mode == "well" or closing
+  derive showSheetControls = (isPhotos or isCamera) and not closing
+  derive selectedCount = selectedIds.length
+  derive hasSelection = selectedCount > 0
+  derive cellSlot = (panelWidth - 3) / 3
+  derive menuInteractive = isMenu and not closing
+  derive sheetInteractive = (isPhotos or isCamera) and not closing
+  derive contentOpacity = isWell ? 0 : 1
+  view
+    // Content popover (no role="menu", no inputs) opened from the glass + button:
+    // on iOS, KeysCoverIOS (LLP 1021 s5.4) places this directly over the docked keyboard
+    // while keeping the composer focused and light-dismissing cleanly on outside tap.
+    column id="attachment-sheet" popover="auto" toggle=onTogglePopover testId="attachment-sheet" position="fixed" left=panelLeft top=panelTop width=panelWidth height=panelHeight padding=0 margin=0 border="none" background-color="transparent" overflow="visible" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
+      // Layer 1: Liquid Glass panel material. Never carries overflow:hidden or animated opacity.
+      box position="absolute" inset=0 border-radius=panelRadius backgroundMaterial="glass" -exact-glass-tint="glass.panel" glassInteractive=true pointer-events="none"
+
+      // Layer 2: Clipped interior carrying the menu, photo grid, and camera viewfinder.
+      column position="absolute" inset=0 border-radius=panelRadius overflow="hidden" opacity=contentOpacity filter=(blurPulse and not reducedMotion ? "blur(7px)" : "blur(0px)") transition=(reducedMotion ? "none" : "opacity 150ms ease-out, filter 160ms ease-out")
+        // Menu layer (5 rows, 66pt each, 12pt vertical padding = 354pt total)
+        column position="absolute" left=0 top=0 width="100%" height="100%" padding-top=12 padding-bottom=12 box-sizing="border-box" opacity=(isMenu ? 1 : 0) pointer-events=(menuInteractive ? "auto" : "none") inert=(not menuInteractive) transition=(reducedMotion ? "none" : "opacity 150ms ease-out") testId="attachment-menu"
+          MenuRow(icon="symbol:icon.camera", label="Camera", onPress=onSelectMenu("camera"), testId="menu-camera")
+          MenuRow(icon="symbol:icon.photos", label="Photos", onPress=onSelectMenu("photos"), testId="menu-photos")
+          MenuRow(icon="symbol:icon.paperclip", label="Files", onPress=onSelectMenu("files"), testId="menu-files")
+          MenuRow(icon="symbol:icon.plugins", label="Plugins", onPress=onSelectMenu("plugins"), testId="menu-plugins")
+          MenuRow(icon="symbol:icon.gauge", label="Think harder", onPress=onSelectMenu("think"), testId="menu-think")
+
+        // Sheet layer: either Photos grid or Camera viewfinder (activeSheet outlives mode during back-to-menu crossfade)
+        column position="absolute" inset=0 width="100%" height="100%" opacity=(isPhotos or isCamera ? 1 : 0) pointer-events=(sheetInteractive ? "auto" : "none") inert=(not sheetInteractive) transition=(reducedMotion ? "none" : "opacity 150ms ease-out")
+          if activeSheet == "photos"
+            PhotoGridSheet(photos=photos, status=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cellSlot=cellSlot, reducedMotion=reducedMotion, onTogglePhoto=onTogglePhoto, onOpenSettings=onOpenSettings, onUseDemoPhotos=onUseDemoPhotos)
+          else
+            CameraViewfinderSheet(cameraTrack=cameraTrack, cameraStatus=cameraStatus, cameraUnavailable=cameraUnavailable, facing=camFacing, flash=camFlash, captureSeq=camCaptureSeq, lifted=camLifted, simPreviewSrc=simPreviewSrc, reducedMotion=reducedMotion, onOpenSettings=onOpenSettings)
+
+      // Layer 3: Floating Liquid Glass controls outside the clipped container so glass rim & press bulge never clip.
+      if showSheetControls
+        row position="absolute" left=0 right=0 bottom=22 height=68 padding-left=22 padding-right=22 box-sizing="border-box" align-items="center" justify-content="space-between" glassGroup=24 pointer-events="none" testId="sheet-bar"
+          // Back to menu (<) circular glass control (46pt)
+          button appearance="none" press=onBackToMenu retainFocus=true -exact-press-haptic="impact-light" aria-label="Back to menu" testId="sheet-back" width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0 pointer-events="auto"
+            image "symbol:icon.chevron-left" width=22 height=22 aria-hidden=true
+
+          if activeSheet == "photos"
+            // Right-pinned confirm capsule ("All Photos" <-> "Add N photos")
+            row flex=1 justify-content="flex-end" align-items="center" pointer-events="none"
+              button appearance="none" press=onConfirmPhotos disabled=(not hasSelection) retainFocus=true -exact-press-haptic="impact-medium" aria-label=(hasSelection ? photoCountLabel(selectedCount) : "All Photos") testId="confirm-pill" height=43 padding-left=22 padding-right=22 border-radius=22 backgroundMaterial="glass" -exact-glass-tint=(hasSelection ? "glass.accent" : "glass.control") glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" pointer-events="auto" class=(reducedMotion ? none : PillSpring)
+                text (hasSelection ? photoCountLabel(selectedCount) : "All Photos") font-size=17 font-weight=600 color="color.text" font-variant-numeric="tabular-nums" white-space="nowrap" testId="confirm-pill-label"
+          else
+            // Camera controls: centered 68pt shutter ring + right 46pt (...) unfolding Flip & Flash
+            button appearance="none" press=onCapture retainFocus=true -exact-press-haptic="impact-medium" aria-label="Take photo" testId="camera-shutter" width=68 height=68 border-radius=34 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" flex-shrink=0 pointer-events="auto"
+              box width=60 height=60 border-radius=30 background-color="color.text" pointer-events="none"
+
+            box position="relative" width=46 height=46 flex-shrink=0 overflow="visible" pointer-events="none"
+              // Option 2 (Flash): unfolds 112pt upward out of (...)
+              button appearance="none" press=onToggleFlash retainFocus=true -exact-press-haptic="selection" aria-label=(camFlash == "off" ? "Turn flash on" : "Turn flash off") testId="camera-flash" position="absolute" left=0 top=0 width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint=(camFlash == "flash" ? "glass.accent" : "glass.control") glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" translate=(camOptionsOpen ? "0px -112px" : "0px 0px") scale=(camOptionsOpen ? 1 : 0.35) opacity=(camOptionsOpen ? 1 : 0) pointer-events=(camOptionsOpen ? "auto" : "none") inert=(not camOptionsOpen) transition=(reducedMotion ? "none" : (camOptionsOpen ? "translate -exact-spring(340, 29, 1), scale -exact-spring(340, 29, 1), opacity 140ms ease-out" : "translate -exact-spring(340, 37, 1), scale -exact-spring(340, 37, 1), opacity 120ms ease-out"))
+                image (camFlash == "off" ? "symbol:icon.flash-off" : "symbol:icon.flash") width=22 height=22 aria-hidden=true
+
+              // Option 1 (Flip camera): unfolds 56pt upward out of (...)
+              button appearance="none" press=onFlipCamera retainFocus=true -exact-press-haptic="selection" aria-label="Flip camera" testId="camera-flip" position="absolute" left=0 top=0 width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" translate=(camOptionsOpen ? "0px -56px" : "0px 0px") scale=(camOptionsOpen ? 1 : 0.35) opacity=(camOptionsOpen ? 1 : 0) pointer-events=(camOptionsOpen ? "auto" : "none") inert=(not camOptionsOpen) transition=(reducedMotion ? "none" : (camOptionsOpen ? "translate -exact-spring(340, 29, 1), scale -exact-spring(340, 29, 1), opacity 140ms ease-out" : "translate -exact-spring(340, 37, 1), scale -exact-spring(340, 37, 1), opacity 120ms ease-out"))
+                image "symbol:icon.camera-flip" width=22 height=22 aria-hidden=true
+
+              // (...) <-> (X) toggle button
+              button appearance="none" press=onToggleCamOptions retainFocus=true -exact-press-haptic="impact-light" aria-label=(camOptionsOpen ? "Hide camera options" : "Camera options") aria-expanded=camOptionsOpen testId="camera-more" position="absolute" left=0 top=0 width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" pointer-events="auto"
+                box position="absolute" display="flex" align-items="center" justify-content="center" opacity=(camOptionsOpen ? 0 : 1) transition=(reducedMotion ? "none" : "opacity 140ms ease-out")
+                  image "symbol:icon.ellipsis" width=22 height=22 aria-hidden=true
+                box position="absolute" display="flex" align-items="center" justify-content="center" opacity=(camOptionsOpen ? 1 : 0) rotate=(camOptionsOpen ? 0 : -90) transition=(reducedMotion ? "none" : "opacity 150ms ease-out, rotate -exact-spring(340, 30, 1)")
+                  image "symbol:icon.close" width=20 height=20 aria-hidden=true
+
+component MenuRow
+  props
+    icon: string
+    label: string
+    onPress: action
+    testId: string
+  view
+    button appearance="none" press=onPress retainFocus=true -exact-press-haptic="impact-light" testId=testId width="100%" height=66 padding-left=24 padding-right=20 box-sizing="border-box" display="flex" flex-direction="row" align-items="center" gap=18 background-color="transparent" color="color.text" text-align="left"
+      box width=42 height=42 border-radius=21 background-color="color.icon-well" display="flex" align-items="center" justify-content="center" flex-shrink=0 color="color.text"
+        image icon width=22 height=22 aria-hidden=true
+      text label font-size=19 font-weight=400 color="color.text" letter-spacing="-0.2px"
+
+component PhotoGridSheet
+  props
+    photos: PhotoItem[]
+    status: string
+    selectedIds: string[]
+    liftedIds: string[]
+    cellSlot: number
+    reducedMotion: bool
+    onTogglePhoto: action
+    onOpenSettings: action
+    onUseDemoPhotos: action
+  view
+    column width="100%" height="100%" testId="photo-grid"
+      if status == "denied"
+        column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36 gap=14
+          text "Photo access is off. Turn it on in Settings to browse your library." font-size=15 color="color.placeholder" text-align="center" line-height="21px"
+          row gap=10
+            button appearance="none" press=onOpenSettings testId="photos-open-settings" height=38 padding-left=16 padding-right=16 border-radius=19 background-color="color.accent" color="color.text" display="flex" align-items="center" justify-content="center"
+              text "Open Settings" font-size=15 font-weight=600 color="color.text"
+            button appearance="none" press=onUseDemoPhotos testId="photos-use-demo" height=38 padding-left=16 padding-right=16 border-radius=19 background-color="color.surface-raised" color="color.text" display="flex" align-items="center" justify-content="center"
+              text "Use Sample Photos" font-size=15 font-weight=500 color="color.text"
+      else if status == "loading" and photos.length == 0
+        column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36
+          text "Loading photos…" font-size=15 color="color.placeholder" text-align="center"
+      else if photos.length == 0
+        column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36 gap=12
+          text "No photos on this device." font-size=15 color="color.placeholder" text-align="center"
+          button appearance="none" press=onUseDemoPhotos testId="photos-empty-demo" height=38 padding-left=16 padding-right=16 border-radius=19 background-color="color.surface-raised" color="color.text" display="flex" align-items="center" justify-content="center"
+            text "Load Sample Photos" font-size=15 font-weight=500 color="color.text"
+      else
+        scroll flex=1 min-height=0 overflow-x="hidden" scrollbar-width="none" keyboardDismissMode="none"
+          box display="grid" grid-template-columns="repeat(3, 1fr)" gap=1.5 width="100%" padding-bottom=92
+            for photo in photos key=photo.id
+              PhotoGridCell(photo=photo, slotHeight=cellSlot, order=selectionOrder(selectedIds, photo.id), lifted=liftedIds.includes(photo.id), reducedMotion=reducedMotion, onPress=onTogglePhoto(photo))
+
+component PhotoGridCell
+  props
+    photo: PhotoItem
+    slotHeight: number
+    order: number
+    lifted: bool
+    reducedMotion: bool
+    onPress: action
+  derive selected = order > 0
+  view
+    button appearance="none" press=onPress retainFocus=true -exact-press-haptic="selection" aria-label=photo.label aria-pressed=selected testId=`photo-cell-${photo.id}` width="100%" height=slotHeight padding=0 position="relative" overflow="hidden" border-radius=2 background-color="color.photo-fill"
+      // Cut (unmount) the photo image on the exact frame its shared-element copy starts flying to the composer.
+      if not lifted
+        image photo.src alt=photo.label sharedElement=`attach-${photo.id}` class=(reducedMotion ? none : FlightSpring) position="absolute" inset=0 width="100%" height="100%" object-fit="cover" border-radius=2
+      if photo.badge != "" and not selected and not lifted
+        text photo.badge position="absolute" right=6 bottom=5 font-size=12 font-weight=600 color="color.text" font-variant-numeric="tabular-nums" pointer-events="none"
+      // Numbered blue selection badge with spring pop
+      box position="absolute" right=5 bottom=5 width=23 height=23 border-radius=12 border="2px solid color.text" background-color="color.accent" display="flex" align-items="center" justify-content="center" opacity=(selected and not lifted ? 1 : 0) scale=(selected and not lifted ? 1 : 0.4) transition=(reducedMotion ? "none" : "opacity 140ms ease-out, scale -exact-spring(420, 24, 1)") pointer-events="none" testId=`photo-badge-${photo.id}`
+        if selected
+          text `${order}` font-size=13 font-weight=600 color="color.text" font-variant-numeric="tabular-nums"
+
+component CameraViewfinderSheet
+  props
+    cameraTrack: string
+    cameraStatus: string
+    cameraUnavailable: bool
+    facing: string
+    flash: string
+    captureSeq: number
+    lifted: bool
+    simPreviewSrc: string
+    reducedMotion: bool
+    onOpenSettings: action
+  view
+    column width="100%" height="100%" position="relative" background-color="color.background" testId="camera-sheet"
+      if cameraStatus == "denied"
+        column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36 gap=14
+          text "Camera access is off. Turn it on in Settings to capture photos." font-size=15 color="color.placeholder" text-align="center" line-height="21px"
+          button appearance="none" press=onOpenSettings testId="camera-open-settings" height=38 padding-left=16 padding-right=16 border-radius=19 background-color="color.accent" color="color.text" display="flex" align-items="center" justify-content="center"
+            text "Open Settings" font-size=15 font-weight=600 color="color.text"
+      else if cameraTrack != ""
+        // Real live hardware camera preview via @exact/camera
+        if not lifted
+          column position="absolute" inset=0 sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring)
+            exact-camera srcObject=cameraTrack object-fit="cover" width="100%" height="100%" testId="live-viewfinder"
+      else if cameraUnavailable
+        // Simulator / camera-less interactive viewfinder so shutter -> flight -> composer is fully verifiable
+        if not lifted
+          column position="absolute" inset=0 sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring)
+            image simPreviewSrc alt="Camera preview" width="100%" height="100%" object-fit="cover" scale=(facing == "user" ? "-1 1" : "1 1")
+            row position="absolute" top=16 left=16 right=16 justify-content="space-between" align-items="center" pointer-events="none"
+              text (facing == "user" ? "Front preview" : "Rear preview") padding="5px 10px" border-radius=12 background-color="color.remove-bg" font-size=12 font-weight=500 color="color.text" testId="camera-facing-label"
+              if flash == "flash"
+                text "Flash On" padding="5px 10px" border-radius=12 background-color="color.accent" font-size=12 font-weight=600 color="color.text" testId="camera-flash-label"
+      else
+        column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36
+          text "Starting camera…" font-size=15 color="color.placeholder" text-align="center"

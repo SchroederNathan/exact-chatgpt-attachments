@@ -1,6 +1,10 @@
 // ChatGPT Attachment Menu — Exact port of rnmotion.dev/chatgpt-attachments with iPhone Duo adaptation.
+use photoLibraryStatus, photoAssets, PhotoLibraryStatus, PhotoAssetList from "@exact/photos"
+use getUserMedia, applyConstraints, stopTrack, cameraStatus, MediaStream, MediaStreamTrack, CameraStatus from "@exact/media-capture"
+use takePhoto, Photo from "@exact/camera"
 use ChatSidebar, SidebarChat from "./sidebar.contract"
 use ComposerBar, PhotoItem from "./composer.contract"
+use AttachmentPanel from "./panel.contract"
 
 routes nav
   home "/"
@@ -24,36 +28,131 @@ shape MessageItem
 shape Ack
   ok: bool
 
+fn clampNum(v: number, lo: number, hi: number): number = max(lo, min(hi, v))
+
 component App
   resource viewport = exactViewport() as shape Viewport
   resource samples = samplePhotos() as shape PhotoItem[] else empty()
   resource chats = recentChats() as shape SidebarChat[] else empty()
+  resource photoStatus = photoLibraryStatus() as shape PhotoLibraryStatus else empty()
+  resource camStatus = cameraStatus() as shape CameraStatus else empty()
 
   state activeChatId = "new"
   state sidebarOpen = true
   state draft = ""
   state attachments: PhotoItem[] = []
-  state panelOpen = false
+
+  // Attachment panel state machine
+  state panelMode = "closed"
+  state activeSheet = "photos"
+  state panelClosing = false
+  state plusLeadPending = false
+  state openingWell = false
+  state blurPulse = false
+  state useDemoPhotos = false
+
+  // Measured + button anchor captured right before opening
+  state anchorX = 41
+  state anchorY = 500
+  state composerLeft = 12
+
+  // Photos grid selection & active flight cut
+  state selectedIds: string[] = []
+  state liftedIds: string[] = []
+
+  // Camera state
+  state cameraTrack = ""
+  state camFacing = "environment"
+  state camFlash = "off"
+  state camOptionsOpen = false
+  state camCaptureSeq = 1
+  state camLifted = false
+  state cameraUnavailable = false
+
+  // Query device photo library once the user asks for Photos (or if already granted)
+  derive wantsLibrary = photoStatus.available and not useDemoPhotos and (photoStatus.state == "granted" or activeSheet == "photos" and panelMode == "photos")
+  resource library = photoAssets(limit=60) when wantsLibrary as shape PhotoAssetList else empty()
 
   resource messages = loadMessages(activeChatId) as shape MessageItem[] else empty()
   mutation sent as shape Ack refreshes messages
   mutation cleared as shape Ack refreshes messages
+  mutation camOpened as shape MediaStream then onCamOpened
+  mutation camSwitched as shape MediaStreamTrack
+  mutation camStopped as shape MediaStreamTrack
+  mutation camShot as shape Photo then onCamCaptured
 
+  // Adaptive layout geometry for standard iPhone, Duo folded, Duo unfolded, book fold, and laptop fold
   derive isBookFold = viewport.horizontalViewportSegments == 2
   derive isLaptopFold = viewport.verticalViewportSegments == 2
   derive isWide = isBookFold or (not isLaptopFold and viewport.width >= 600)
   derive showSidebar = isWide and sidebarOpen
   derive reducedMotion = viewport.prefersReducedMotion
+  derive fullHeight = viewport.height + viewport.keyboardHeight
+  derive isLandscapeWide = isWide and fullHeight < 760
 
   derive safeTop = "max(env(-exact-safe-area-corners-inset-top), var(--exact-safe-area-inset-top))"
   derive safeRight = "max(env(-exact-safe-area-corners-inset-right), var(--exact-safe-area-inset-right))"
   derive safeLeft = "max(env(-exact-safe-area-corners-inset-left), var(--exact-safe-area-inset-left))"
   derive safeBottom = viewport.keyboardHeight > 0 ? "12px" : "max(12px, var(--exact-safe-area-inset-bottom))"
 
-  // Respect iPhone Duo hinge crease on book fold; otherwise 288pt sidebar on flat wide layouts.
   derive sidebarWidth = isBookFold ? "env(viewport-segment-width 0 0)" : "288px"
   derive chatLeftPad = isBookFold ? "20px" : "0px"
   derive sidebarRightPad = isBookFold ? "20px" : "0px"
+
+  // Resolved photo items: real @exact/photos library on iOS when granted & non-empty, else bundled sample gallery
+  derive libraryItems = library.assets.map(a => PhotoItem(id=a.id, src=a.picture, label="Photo", badge=""))
+  derive activePhotos = (photoStatus.available and not useDemoPhotos and libraryItems.length > 0) ? libraryItems : samples
+  derive photosStatus = (not photoStatus.available or useDemoPhotos) ? "ready" : (photoStatus.state == "denied" ? "denied" : (pending(library) and libraryItems.length == 0 ? "loading" : "ready"))
+
+  // Simulator camera preview frame (swaps frame when flipping camera or after each shot)
+  derive isCameraFallback = cameraUnavailable or failed(camOpened)
+  derive simIdx = (camCaptureSeq + (camFacing == "user" ? 6 : 0)) % max(1, samples.length)
+  derive simPreviewSrc = match samples.at(simIdx) { case some(p) => p.src, case none => "assets/photos/sample-01.jpg" }
+
+  // Panel target rect calculation across all device form factors (iPhone, Duo folded, Duo unfolded, Duo book fold)
+  derive paneMinX = isBookFold ? max(composerLeft, round(viewport.width / 2) + 24) : (isWide ? clampNum(composerLeft, 12, max(12, viewport.width - 292)) : 12)
+  derive paneMaxWidth = isBookFold ? max(280, viewport.width - paneMinX - 12) : max(280, viewport.width - 24)
+
+  // Menu rect: 280 x 354, radius 46
+  derive menuWidth = min(280, paneMaxWidth)
+  derive menuHeight = 354
+  derive menuLeft = paneMinX
+  derive rawMenuTop = anchorY + 7 - 177
+  derive menuTop = isLandscapeWide ? clampNum(rawMenuTop, 68, max(68, fullHeight - menuHeight - 80)) : clampNum(rawMenuTop, 56, max(56, fullHeight - menuHeight - 12))
+
+  // Photos grid rect: compact iPhone full-bleed minus 12pt gutters; Duo unfolded centered 418x558 floating sheet
+  derive photosWidth = isWide ? min(418, paneMaxWidth) : max(280, viewport.width - 24)
+  derive photosHeight = isWide ? min(558, max(360, fullHeight - 96)) : max(354, fullHeight - menuTop - 12)
+  derive photosLeft = isBookFold ? paneMinX : (isWide ? round((viewport.width - photosWidth) / 2) : 12)
+  derive photosTop = isWide ? clampNum(fullHeight - photosHeight - 14, 56, max(56, fullHeight - photosHeight - 12)) : menuTop
+
+  // Camera sheet rect: compact iPhone matches grid footprint; Duo unfolded landscape uses crisp 3:4 portrait 315x420 card
+  derive cameraWidth = isLandscapeWide ? min(315, paneMaxWidth) : photosWidth
+  derive cameraHeight = isLandscapeWide ? min(420, max(320, fullHeight - 120)) : photosHeight
+  derive cameraLeft = isBookFold ? paneMinX : (isLandscapeWide ? clampNum(composerLeft - 36, 12, max(12, viewport.width - cameraWidth - 12)) : photosLeft)
+  derive cameraTop = isLandscapeWide ? clampNum(round((fullHeight - cameraHeight) / 2) + 18, 56, max(56, fullHeight - cameraHeight - 20)) : photosTop
+
+  derive isWellState = panelMode == "well" or panelClosing
+  derive panelWidth = isWellState ? 34 : (panelMode == "photos" ? photosWidth : (panelMode == "camera" ? cameraWidth : menuWidth))
+  derive panelHeight = isWellState ? 34 : (panelMode == "photos" ? photosHeight : (panelMode == "camera" ? cameraHeight : menuHeight))
+  derive panelLeft = isWellState ? clampNum(anchorX - 17, 4, max(4, viewport.width - 38)) : (panelMode == "photos" ? photosLeft : (panelMode == "camera" ? cameraLeft : menuLeft))
+  derive panelTop = isWellState ? clampNum(anchorY - 17, 4, max(4, fullHeight - 38)) : (panelMode == "photos" ? photosTop : (panelMode == "camera" ? cameraTop : menuTop))
+  derive panelRadius = isWellState ? 17 : (panelMode == "menu" ? 46 : (isLandscapeWide and panelMode == "camera" ? 46 : 52))
+
+  derive panelOpen = panelMode != "closed" and not panelClosing or plusLeadPending
+
+  // Tasks for lead-in, spring expansion from + circle, blur pulse, and close settlement
+  task leadOpen when plusLeadPending
+    after(30, mountWell)
+
+  task expandWell when openingWell
+    after(16, arriveMenu)
+
+  task clearBlur when blurPulse
+    after(60, endBlur)
+
+  task closeSettle when panelClosing
+    after(360, finishClose)
 
   action editDraft(v: string)
     draft = v
@@ -75,8 +174,208 @@ component App
     draft = label
     focus("composer-input")
 
-  action togglePanel
-    panelOpen = not panelOpen
+  action onPlusPress
+    if panelMode == "closed" and not plusLeadPending
+      let btn = frame("plus-btn")
+      if btn.width > 0
+        anchorX = round(btn.x + btn.width / 2)
+        anchorY = round(btn.y + btn.height / 2)
+        composerLeft = round(btn.x - 10)
+      else
+        anchorX = 39
+        anchorY = max(240, viewport.height - 36)
+        composerLeft = 12
+      haptic("impact-light")
+      if reducedMotion
+        panelMode = "menu"
+        panelClosing = false
+        showPopover("attachment-sheet", source="plus-btn")
+      else
+        plusLeadPending = true
+    else
+      dismissPanel()
+
+  action mountWell
+    if plusLeadPending
+      plusLeadPending = false
+      panelMode = "well"
+      panelClosing = false
+      blurPulse = true
+      openingWell = true
+      showPopover("attachment-sheet", source="plus-btn")
+
+  action arriveMenu
+    if openingWell and panelMode == "well"
+      openingWell = false
+      panelMode = "menu"
+
+  action endBlur
+    blurPulse = false
+
+  action dismissPanel
+    plusLeadPending = false
+    openingWell = false
+    camOptionsOpen = false
+    selectedIds = []
+    if cameraTrack != ""
+      send camStopped = stopTrack(track=cameraTrack)
+      cameraTrack = ""
+    if panelMode != "closed"
+      if reducedMotion
+        finishClose()
+      else
+        panelClosing = true
+        blurPulse = true
+
+  action finishClose
+    panelClosing = false
+    panelMode = "closed"
+    openingWell = false
+    plusLeadPending = false
+    blurPulse = false
+    camOptionsOpen = false
+    selectedIds = []
+    liftedIds = []
+    camLifted = false
+    hidePopover("attachment-sheet")
+    focus("composer-input")
+
+  action onPopoverToggle(e: ToggleEvent)
+    if e.newState == "closed" and panelMode != "closed"
+      plusLeadPending = false
+      openingWell = false
+      panelClosing = false
+      panelMode = "closed"
+      blurPulse = false
+      camOptionsOpen = false
+      selectedIds = []
+      liftedIds = []
+      camLifted = false
+      if cameraTrack != ""
+        send camStopped = stopTrack(track=cameraTrack)
+        cameraTrack = ""
+
+  action onSelectMenu(kind: string)
+    if kind == "photos"
+      activeSheet = "photos"
+      panelMode = "photos"
+      blurPulse = true
+      camOptionsOpen = false
+    else if kind == "camera"
+      activeSheet = "camera"
+      panelMode = "camera"
+      blurPulse = true
+      camOptionsOpen = false
+      camLifted = false
+      if camStatus.available and camStatus.state != "denied" and cameraTrack == ""
+        cameraUnavailable = false
+        send camOpened = getUserMedia(video=true)
+      else if not camStatus.available
+        cameraUnavailable = true
+    else
+      dismissPanel()
+
+  action onCamOpened
+    match camOpened
+      case some(stream)
+        let firstTrack = match stream.tracks.at(0) { case some(t) => t.id, case none => "" }
+        if firstTrack != ""
+          cameraTrack = firstTrack
+          cameraUnavailable = false
+        else
+          cameraUnavailable = true
+      case none
+        cameraUnavailable = true
+
+  action onBackToMenu
+    selectedIds = []
+    camOptionsOpen = false
+    if cameraTrack != ""
+      send camStopped = stopTrack(track=cameraTrack)
+      cameraTrack = ""
+    panelMode = "menu"
+    blurPulse = true
+
+  action togglePhoto(photo: PhotoItem)
+    haptic("selection")
+    if selectedIds.includes(photo.id)
+      selectedIds = selectedIds.filter(id => id != photo.id)
+    else
+      selectedIds = selectedIds.concat([photo.id])
+
+  action confirmPhotos
+    let existing = attachments.map(p => p.id)
+    let picked = selectedIds.filter(id => not existing.includes(id))
+    let resolved = picked.map(id => first(activePhotos.filter(p => p.id == id))).filter(opt => match opt { case some(x) => true, case none => false }).map(opt => match opt { case some(x) => x, case none => PhotoItem(id="", src="", label="", badge="") })
+    if resolved.length > 0
+      haptic("impact-medium")
+      liftedIds = resolved.map(p => p.id)
+      attachments = attachments.concat(resolved)
+      selectedIds = []
+      if reducedMotion
+        finishClose()
+      else
+        panelClosing = true
+        blurPulse = true
+
+  action onCapture
+    if cameraTrack != ""
+      haptic("impact-medium")
+      send camShot = takePhoto(track=cameraTrack, fillLightMode=(camFlash == "flash" ? "flash" : "off"))
+    else if isCameraFallback
+      haptic("impact-medium")
+      let id = `cam-${camCaptureSeq}`
+      let captured = PhotoItem(id=id, src=simPreviewSrc, label="Captured photo", badge="")
+      camLifted = true
+      attachments = attachments.concat([captured])
+      camCaptureSeq = camCaptureSeq + 1
+      camOptionsOpen = false
+      if reducedMotion
+        finishClose()
+      else
+        panelClosing = true
+        blurPulse = true
+
+  action onCamCaptured
+    match camShot
+      case some(photo)
+        let id = `cam-${camCaptureSeq}`
+        let captured = PhotoItem(id=id, src=photo.path, label="Captured photo", badge="")
+        camLifted = true
+        attachments = attachments.concat([captured])
+        camCaptureSeq = camCaptureSeq + 1
+        camOptionsOpen = false
+        if cameraTrack != ""
+          send camStopped = stopTrack(track=cameraTrack)
+          cameraTrack = ""
+        if reducedMotion
+          finishClose()
+        else
+          panelClosing = true
+          blurPulse = true
+      case none
+        camLifted = false
+
+  action toggleCamOptions
+    haptic("impact-light")
+    camOptionsOpen = not camOptionsOpen
+
+  action flipCamera
+    haptic("selection")
+    let next = camFacing == "environment" ? "user" : "environment"
+    camFacing = next
+    if cameraTrack != ""
+      send camSwitched = applyConstraints(track=cameraTrack, facingMode=next)
+
+  action toggleFlash
+    haptic("selection")
+    camFlash = camFlash == "off" ? "flash" : "off"
+
+  action openSystemSettings
+    openURL("app-settings:")
+
+  action enableDemoPhotos
+    useDemoPhotos = true
 
   action removeAttachment(id: string)
     attachments = attachments.filter(p => p.id != id)
@@ -137,4 +436,7 @@ component App
               box flex=1 min-height=0
 
             // Composer pinned cleanly at the bottom above keyboard / safe area
-            ComposerBar(draft=draft, attachments=attachments, panelOpen=panelOpen, isWide=isWide, hasMessages=(messages.length > 0), reducedMotion=reducedMotion, onDraftChange=editDraft, onPlusPress=togglePanel, onRemoveAttachment=removeAttachment, onSend=sendNow, onPickSuggestion=pickSuggestion)
+            ComposerBar(draft=draft, attachments=attachments, panelOpen=panelOpen, isWide=isWide, hasMessages=(messages.length > 0), reducedMotion=reducedMotion, onDraftChange=editDraft, onPlusPress=onPlusPress, onRemoveAttachment=removeAttachment, onSend=sendNow, onPickSuggestion=pickSuggestion)
+
+          // Single continuous morphing Liquid Glass attachment popover (over-keyboard on iOS)
+          AttachmentPanel(mode=panelMode, activeSheet=activeSheet, closing=panelClosing, blurPulse=blurPulse, reducedMotion=reducedMotion, panelLeft=panelLeft, panelTop=panelTop, panelWidth=panelWidth, panelHeight=panelHeight, panelRadius=panelRadius, photos=activePhotos, photosStatus=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cameraTrack=cameraTrack, cameraStatus=camStatus.state, cameraUnavailable=isCameraFallback, camFacing=camFacing, camFlash=camFlash, camOptionsOpen=camOptionsOpen, camCaptureSeq=camCaptureSeq, camLifted=camLifted, simPreviewSrc=simPreviewSrc, onTogglePopover=onPopoverToggle, onSelectMenu=onSelectMenu, onBackToMenu=onBackToMenu, onTogglePhoto=togglePhoto, onConfirmPhotos=confirmPhotos, onOpenSettings=openSystemSettings, onUseDemoPhotos=enableDemoPhotos, onCapture=onCapture, onToggleCamOptions=toggleCamOptions, onFlipCamera=flipCamera, onToggleFlash=toggleFlash)
