@@ -57,8 +57,8 @@ test "camera sheet unfolds options, toggles flip and flash, and captures into co
   expect state panelMode == "menu"
 
   tap "menu-camera"
+  clock +200
   clock data
-  clock +120
   clock settle
   expect state panelMode == "camera"
   expect tree has "camera-sheet"
@@ -78,8 +78,8 @@ test "camera sheet unfolds options, toggles flip and flash, and captures into co
   expect state panelMode == "menu"
 
   tap "menu-camera"
+  clock +200
   clock data
-  clock +120
   clock settle
   tap "camera-shutter"
   clock data

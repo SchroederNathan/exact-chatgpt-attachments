@@ -20,6 +20,10 @@ keyframes sheet-glyph-in
   from opacity=0 scale=0.92
   to opacity=1 scale=1
 
+keyframes camera-fade-in
+  from opacity=0
+  to opacity=1
+
 fn photoCountLabel(n: number): string = n == 1 ? "Add 1 photo" : `Add ${n} photos`
 
 fn selectionOrder(ids: string[], target: string): number = ids.indexOf(target) + 1
@@ -81,6 +85,7 @@ component AttachmentPanel
   derive sheetInteractive = (isPhotos or isCamera) and not closing
   derive menuScale = panelWidth / max(1, menuWidth)
   derive sheetScale = panelWidth / max(1, sheetTargetW)
+  derive animatePanel = not reducedMotion and mode != "closed" and mode != "well"
   view
     // Full-viewport transparent content popover (no role="menu", no inputs) opened from composer-bar:
     // keeping #attachment-sheet full-viewport holds KeysCoverIOS active across well -> menu -> sheet -> collapse & flights
@@ -90,12 +95,13 @@ component AttachmentPanel
       button appearance="none" press=onDismiss retainFocus=true aria-label="Dismiss attachment menu" testId="panel-backdrop" position="absolute" inset=0 background-color="transparent" pointer-events=(closing or mode == "closed" ? "none" : "auto")
 
       // Morphing panel container: carries layoutOffset (x/y) for all layers while Layers 1 & 2 carry layoutResize (w/h).
-      box testId="panel-shell" position="absolute" left=panelLeft top=panelTop width=panelWidth height=panelHeight pointer-events=(closing or mode == "closed" ? "none" : "auto") overflow="visible" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
+      // Layout transition is omitted while closed/well so every reopen seeds cleanly from the 34x34 well over + instead of (0,0,0,0).
+      box testId="panel-shell" position="absolute" left=panelLeft top=panelTop width=panelWidth height=panelHeight pointer-events=(closing or mode == "closed" ? "none" : "auto") overflow="visible" class=(animatePanel ? (closing ? PanelSpringOut : PanelSpringIn) : none)
         // Layer 1: Liquid Glass panel material. Carries its own layout transition so Surface.sizeMaterial() resizes the live UIGlassEffect every frame.
-        box position="absolute" inset=0 border-radius=panelRadius backgroundMaterial=(showGlass ? "glass" : "none") -exact-glass-tint="glass.panel" glassInteractive=true pointer-events="none" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
+        box position="absolute" inset=0 border-radius=panelRadius backgroundMaterial=(showGlass ? "glass" : "none") -exact-glass-tint="glass.panel" glassInteractive=true pointer-events="none" class=(animatePanel ? (closing ? PanelSpringOut : PanelSpringIn) : none)
 
         // Layer 2: Clipped interior. Carries its own layout transition so Surface.clipSurface() resizes the rounded clip mask in lockstep with Layer 1.
-        box position="absolute" inset=0 border-radius=panelRadius overflow="hidden" class=(reducedMotion ? none : (closing ? PanelSpringOut : PanelSpringIn))
+        box position="absolute" inset=0 border-radius=panelRadius overflow="hidden" class=(animatePanel ? (closing ? PanelSpringOut : PanelSpringIn) : none)
           // Menu layer: laid out at natural menuWidth x menuHeight and scaled proportionally from top-left with the panel.
           column position="absolute" left=0 top=0 width=menuWidth height=menuHeight padding-top=12 padding-bottom=12 box-sizing="border-box" transform-origin="0% 0%" scale=menuScale opacity=(isMenu ? 1 : 0) pointer-events=(menuInteractive ? "auto" : "none") inert=(not menuInteractive) transition=(reducedMotion ? "none" : (closing ? "scale -exact-spring(280, 33.5, 1), opacity 110ms ease-out" : "scale -exact-spring(280, 26.8, 1), opacity 150ms ease-out")) testId="attachment-menu"
             MenuRow(icon="symbol:icon.camera", label="Camera", onPress=onSelectMenu("camera"), testId="menu-camera")
@@ -247,12 +253,12 @@ component CameraViewfinderSheet
       else if cameraTrack != ""
         // Real live hardware camera preview via @exact/camera
         if not lifted
-          column position="absolute" inset=0 border-radius=cornerRadius pointer-events="none" sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring)
+          column position="absolute" inset=0 border-radius=cornerRadius pointer-events="none" sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring) animation=(reducedMotion ? "none" : "camera-fade-in 180ms ease-out both")
             exact-camera srcObject=cameraTrack object-fit="cover" width="100%" height="100%" pointer-events="none" testId="live-viewfinder"
       else if cameraUnavailable
         // Simulator / camera-less interactive viewfinder so shutter -> flight -> composer is fully verifiable
         if not lifted
-          image simPreviewSrc alt="Camera preview" sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring) position="absolute" inset=0 width="100%" height="100%" border-radius=cornerRadius object-fit="cover" pointer-events="none" scale=(facing == "user" ? "-1 1" : "1 1")
+          image simPreviewSrc alt="Camera preview" sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring) position="absolute" inset=0 width="100%" height="100%" border-radius=cornerRadius object-fit="cover" pointer-events="none" scale=(facing == "user" ? "-1 1" : "1 1") animation=(reducedMotion ? "none" : "camera-fade-in 180ms ease-out both")
       else
-        column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36
-          text "Starting camera…" font-size="min(0.9375rem, 22px)" color="color.placeholder" text-align="center"
+        // Clean dark viewfinder surface while AVFoundation initializes after the morph
+        box flex=1 background-color="color.background"

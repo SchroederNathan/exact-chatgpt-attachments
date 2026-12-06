@@ -79,6 +79,7 @@ component App
   state camCaptureSeq = 1
   state camLifted = false
   state cameraUnavailable = false
+  state cameraOpenPending = false
 
   // Preload device photo library on the first user gesture (+ tap) once granted so real photos decode
   // while the menu is open (zero flash on Photos tap) while never violating cold-launch person-required.
@@ -188,6 +189,9 @@ component App
   task revealBar when sheetBarPending
     after(100, showSheetBar)
 
+  task openCamStream when cameraOpenPending
+    after(180, startCameraStream)
+
   task clearBlur when blurPulse
     after(60, endBlur)
 
@@ -285,6 +289,14 @@ component App
       sheetBarPending = false
       sheetBarReady = true
 
+  action startCameraStream
+    if cameraOpenPending and panelMode == "camera" and not panelClosing
+      cameraOpenPending = false
+      if camStatus.available and camStatus.state != "denied" and cameraTrack == "" and not cameraUnavailable
+        send camOpened = getUserMedia(video=true)
+      else if not camStatus.available
+        cameraUnavailable = true
+
   action hidePanelGlass
     if panelClosing
       panelGlassHidden = true
@@ -302,6 +314,7 @@ component App
     openingWell = false
     sheetBarReady = false
     sheetBarPending = false
+    cameraOpenPending = false
     camOptionsOpen = false
     selectedIds = []
     if cameraTrack != ""
@@ -321,6 +334,7 @@ component App
     panelGlassHidden = false
     sheetBarReady = false
     sheetBarPending = false
+    cameraOpenPending = false
     panelMode = "closed"
     openingWell = false
     plusLeadPending = false
@@ -344,6 +358,7 @@ component App
       panelGlassHidden = false
       sheetBarReady = false
       sheetBarPending = false
+      cameraOpenPending = false
       panelMode = "closed"
       blurPulse = false
       camOptionsOpen = false
@@ -361,6 +376,7 @@ component App
       photosRequested = true
       blurPulse = true
       camOptionsOpen = false
+      cameraOpenPending = false
       if reducedMotion
         sheetBarReady = true
         sheetBarPending = false
@@ -376,13 +392,18 @@ component App
       if reducedMotion
         sheetBarReady = true
         sheetBarPending = false
+        cameraOpenPending = false
+        if camStatus.available and camStatus.state != "denied" and cameraTrack == "" and not cameraUnavailable
+          send camOpened = getUserMedia(video=true)
+        else if not camStatus.available
+          cameraUnavailable = true
       else
         sheetBarReady = false
         sheetBarPending = true
-      if camStatus.available and camStatus.state != "denied" and cameraTrack == "" and not cameraUnavailable
-        send camOpened = getUserMedia(video=true)
-      else if not camStatus.available
-        cameraUnavailable = true
+        if camStatus.available and camStatus.state != "denied" and cameraTrack == "" and not cameraUnavailable
+          cameraOpenPending = true
+        else if not camStatus.available
+          cameraUnavailable = true
     else
       dismissPanel()
 
@@ -403,6 +424,7 @@ component App
     camOptionsOpen = false
     sheetBarReady = false
     sheetBarPending = false
+    cameraOpenPending = false
     if cameraTrack != ""
       send camStopped = stopTrack(track=cameraTrack)
       cameraTrack = ""
