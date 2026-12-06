@@ -1,0 +1,29 @@
+{
+  "host": {
+    "web": {},
+    "ios": {
+      "minimumOS": "17.0",
+      "deviceFamily": [
+        "iphone",
+        "ipad"
+      ]
+    }
+  },
+  "deploy": {
+    "store": {
+      "web": "0",
+      "ios": "0"
+    }
+  },
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "ChatGPT Attachments",
+  "short_name": "ChatGPT",
+  "id": "com.nathanschroeder.chatgpt-attachments",
+  "start_url": "/",
+  "display": "standalone",
+  "userInterfaceStyle": "dark",
+  "app": {
+    "id": "com.nathanschroeder.chatgpt-attachments",
+    "name": "ChatGPT Attachments"
+  }
+}

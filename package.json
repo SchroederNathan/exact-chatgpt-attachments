@@ -1,0 +1,15 @@
+{
+  "name": "chatgpt-attachments",
+  "private": true,
+  "scripts": {
+    "build": "bun exact.mjs web-build --out dist",
+    "start": "bun exact.mjs serve dist",
+    "exact2:check": "bun scripts/check-exact2.mjs",
+    "exact2:pin": "bun scripts/pin-exact2.mjs"
+  },
+  "dependencies": {
+    "@exact/camera": "file:.exact/checkout/packages/camera",
+    "@exact/media-capture": "file:.exact/checkout/packages/media-capture",
+    "@exact/photos": "file:.exact/checkout/packages/photos"
+  }
+}

@@ -1,0 +1,47 @@
+forma chatgpt
+
+// Measured tokens from rnmotion.dev/chatgpt-attachments (1290x2796 @3x) and iPhone Duo ChatGPT capture (2854x2008 @3x).
+theme
+  color.background = #000000  scheme=fixed
+  color.sidebar = #121212  scheme=fixed
+  color.surface = #1d1d1d  scheme=fixed
+  color.surface-raised = #262626  scheme=fixed
+  color.surface-hover = #2c2c2e  scheme=fixed
+  color.placeholder = #777777  scheme=fixed
+  color.text = #ffffff  scheme=fixed
+  color.text-secondary = #a1a1aa  scheme=fixed
+  color.text-muted = #71717a  scheme=fixed
+  color.accent = #007aff  scheme=fixed
+  color.accent-glass = #056de7  scheme=fixed
+  color.upgrade-text = #6ea8fe  scheme=fixed
+  color.icon-well = rgb(255 255 255 / 0.09)  scheme=fixed
+  color.suggestion-dot = rgb(255 255 255 / 0.16)  scheme=fixed
+  color.remove-bg = rgb(0 0 0 / 0.52)  scheme=fixed
+  color.photo-fill = #141414  scheme=fixed
+  color.divider = rgb(255 255 255 / 0.1)  scheme=fixed
+  color.bubble-user = #2a2a2d  scheme=fixed
+  color.bubble-assistant = #151517  scheme=fixed
+
+  glass.panel = rgb(30 30 30 / 0.58)  scheme=fixed
+  glass.composer = rgb(29 29 29 / 0.65)  scheme=fixed
+  glass.control = rgb(0 0 0 / 0.31)  scheme=fixed
+  glass.accent = rgb(5 109 231 / 0.88)  scheme=fixed
+  glass.upgrade = rgb(32 40 54 / 0.72)  scheme=fixed
+
+icons
+  icon.plus = icon(svg "icons/plus.svg")
+  icon.mic = icon(svg "icons/mic.svg")
+  icon.audio-lines = icon(svg "icons/audio-lines.svg")
+  icon.arrow-up = icon(svg "icons/arrow-up.svg")
+  icon.camera = icon(svg "icons/camera.svg")
+  icon.photos = icon(svg "icons/photos.svg")
+  icon.paperclip = icon(svg "icons/paperclip.svg")
+  icon.plugins = icon(svg "icons/plugins.svg")
+  icon.gauge = icon(svg "icons/gauge.svg")
+  icon.chevron-left = icon(svg "icons/chevron-left.svg")
+  icon.chevron-right = icon(svg "icons/chevron-right.svg")
+  icon.ellipsis = icon(svg "icons/ellipsis.svg")
+  icon.close = icon(svg "icons/close.svg")
+  icon.camera-flip = icon(svg "icons/camera-flip.svg")
+  icon.flash = icon(svg "icons/flash.svg")
+  icon.flash-off = icon(svg "icons/flash-off.svg")
