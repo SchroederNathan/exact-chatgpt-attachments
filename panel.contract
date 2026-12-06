@@ -90,14 +90,14 @@ component AttachmentPanel
           if activeSheet == "photos"
             PhotoGridSheet(photos=photos, status=photosStatus, selectedIds=selectedIds, liftedIds=liftedIds, cellSlot=cellSlot, reducedMotion=reducedMotion, onTogglePhoto=onTogglePhoto, onOpenSettings=onOpenSettings, onUseDemoPhotos=onUseDemoPhotos)
           else
-            CameraViewfinderSheet(cameraTrack=cameraTrack, cameraStatus=cameraStatus, cameraUnavailable=cameraUnavailable, facing=camFacing, flash=camFlash, captureSeq=camCaptureSeq, lifted=camLifted, simPreviewSrc=simPreviewSrc, reducedMotion=reducedMotion, onOpenSettings=onOpenSettings)
+            CameraViewfinderSheet(cameraTrack=cameraTrack, cameraStatus=cameraStatus, cameraUnavailable=cameraUnavailable, facing=camFacing, captureSeq=camCaptureSeq, lifted=camLifted, cornerRadius=panelRadius, simPreviewSrc=simPreviewSrc, reducedMotion=reducedMotion, onOpenSettings=onOpenSettings)
 
         // Transition softening veil (matches AttachmentPanel's blur pulse without rasterizing live views)
         box position="absolute" inset=0 background-color="color.photo-fill" opacity=(blurPulse and not reducedMotion ? 0.35 : 0) pointer-events="none" transition=(reducedMotion ? "none" : "opacity 160ms ease-out")
 
       // Layer 3: Floating Liquid Glass controls outside the clipped container so glass rim & press bulge never clip.
       if showSheetControls
-        row position="absolute" left=0 right=0 bottom=14 height=68 padding-left=25 padding-right=25 box-sizing="border-box" align-items="center" justify-content="space-between" glassGroup=24 pointer-events="none" testId="sheet-bar"
+        row position="absolute" left=0 right=0 bottom=14 height=68 padding-left=25 padding-right=25 box-sizing="border-box" align-items="center" justify-content="space-between" z-index=10 glassGroup=24 pointer-events="none" testId="sheet-bar"
           // Back to menu (<) circular glass control (46pt, sitting 25pt from left and bottom edges)
           button appearance="none" press=onBackToMenu retainFocus=true -exact-press-haptic="impact-light" aria-label="Back to menu" testId="sheet-back" width=46 height=46 border-radius=23 backgroundMaterial="glass" -exact-glass-tint="glass.control" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0 pointer-events="auto"
             image "symbol:icon.chevron-left" width=22 height=22 aria-hidden=true
@@ -191,7 +191,7 @@ component PhotoGridCell
       if not lifted
         image photo.src alt=photo.label sharedElement=`attach-${photo.id}` class=(reducedMotion ? none : FlightSpring) position="absolute" inset=0 width="100%" height="100%" object-fit="cover" border-radius=2
       if photo.badge != "" and not selected and not lifted
-        text photo.badge position="absolute" right=6 bottom=5 font-size="min(0.75rem, 15px)" font-weight=600 color="color.text" font-variant-numeric="tabular-nums" pointer-events="none"
+        text photo.badge position="absolute" right=6 bottom=5 font-size="min(0.75rem, 15px)" font-weight=600 color="color.text" text-shadow="0px 1px 3px rgba(0, 0, 0, 0.75)" font-variant-numeric="tabular-nums" pointer-events="none"
       // Numbered blue selection badge with spring pop
       box position="absolute" right=5 bottom=5 width=23 height=23 border-radius=12 border="2px solid color.text" background-color="color.accent" display="flex" align-items="center" justify-content="center" opacity=(selected and not lifted ? 1 : 0) scale=(selected and not lifted ? 1 : 0.4) transition=(reducedMotion ? "none" : "opacity 140ms ease-out, scale -exact-spring(420, 24, 1)") pointer-events="none" testId=`photo-badge-${idx}`
         if selected
@@ -203,9 +203,9 @@ component CameraViewfinderSheet
     cameraStatus: string
     cameraUnavailable: bool
     facing: string
-    flash: string
     captureSeq: number
     lifted: bool
+    cornerRadius: number
     simPreviewSrc: string
     reducedMotion: bool
     onOpenSettings: action
@@ -219,16 +219,12 @@ component CameraViewfinderSheet
       else if cameraTrack != ""
         // Real live hardware camera preview via @exact/camera
         if not lifted
-          column position="absolute" inset=0 sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring)
-            exact-camera srcObject=cameraTrack object-fit="cover" width="100%" height="100%" testId="live-viewfinder"
+          column position="absolute" inset=0 border-radius=cornerRadius pointer-events="none" sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring)
+            exact-camera srcObject=cameraTrack object-fit="cover" width="100%" height="100%" pointer-events="none" testId="live-viewfinder"
       else if cameraUnavailable
         // Simulator / camera-less interactive viewfinder so shutter -> flight -> composer is fully verifiable
         if not lifted
-          image simPreviewSrc alt="Camera preview" sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring) position="absolute" inset=0 width="100%" height="100%" object-fit="cover" scale=(facing == "user" ? "-1 1" : "1 1")
-          row position="absolute" top=16 left=16 right=16 justify-content="space-between" align-items="center" pointer-events="none"
-            text (facing == "user" ? "Front preview" : "Rear preview") padding="5px 10px" border-radius=12 background-color="color.remove-bg" font-size="min(0.75rem, 15px)" font-weight=500 color="color.text" testId="camera-facing-label"
-            if flash == "flash"
-              text "Flash On" padding="5px 10px" border-radius=12 background-color="color.accent" font-size="min(0.75rem, 15px)" font-weight=600 color="color.text" testId="camera-flash-label"
+          image simPreviewSrc alt="Camera preview" sharedElement=`attach-cam-${captureSeq}` class=(reducedMotion ? none : FlightSpring) position="absolute" inset=0 width="100%" height="100%" border-radius=cornerRadius object-fit="cover" pointer-events="none" scale=(facing == "user" ? "-1 1" : "1 1")
       else
         column flex=1 align-items="center" justify-content="center" padding-left=36 padding-right=36
           text "Starting camera…" font-size="min(0.9375rem, 22px)" color="color.placeholder" text-align="center"
