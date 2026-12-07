@@ -90,7 +90,7 @@ component AttachmentPanel
     // Full-viewport transparent content popover (no role="menu", no inputs) opened from composer-bar:
     // keeping #attachment-sheet full-viewport holds KeysCoverIOS active across well -> menu -> sheet -> collapse & flights
     // so the real keyboard window never slices off flying photos or the collapsing glass panel.
-    box id="attachment-sheet" popover="auto" toggle=onTogglePopover testId="attachment-sheet" position="fixed" left=0 top=0 width="100%" height="100%" padding=0 margin=0 border="none" background-color="transparent" pointer-events="none" overflow="visible"
+    box id="attachment-sheet" popover="auto" position-area="none" toggle=onTogglePopover testId="attachment-sheet" position="fixed" left=0 top=0 width="100%" height="100%" padding=0 margin=0 border="none" background-color="transparent" pointer-events="none" overflow="visible"
       // Outside tap catcher inside the popover so taps over the keyboard or chat play the full collapse spring.
       button appearance="none" press=onDismiss retainFocus=true aria-label="Dismiss attachment menu" testId="panel-backdrop" position="absolute" inset=0 background-color="transparent" pointer-events=(closing or mode == "closed" ? "none" : "auto")
 
