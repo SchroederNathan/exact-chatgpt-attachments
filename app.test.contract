@@ -176,3 +176,25 @@ test "compact portrait anchors menu to bottom when keyboard is closed" on web
   clock +300
   clock settle
   expect state panelMode == "closed"
+
+test "sidebar background spans full viewport height and unmounts on collapse" on web
+  size 951x669
+  clock data
+  expect layout "duo-sidebar-bg" left == layout "duo-sidebar" left within 1
+  expect layout "duo-sidebar-bg" width == layout "duo-sidebar" width within 1
+  expect layout "duo-sidebar-bg" top == 0 within 1
+  expect layout "duo-sidebar-bg" bottom == layout "app" bottom within 1
+  keyboard height 264
+  clock settle
+  expect layout "duo-sidebar-bg" left == layout "duo-sidebar" left within 1
+  expect layout "duo-sidebar-bg" width == layout "duo-sidebar" width within 1
+  expect layout "duo-sidebar-bg" top == 0 within 1
+  expect layout "duo-sidebar-bg" bottom == layout "app" bottom within 1
+  keyboard height 0
+  tap "sidebar-collapse"
+  clock settle
+  expect tree missing "duo-sidebar-bg"
+  tap "sidebar-expand"
+  clock settle
+  expect tree has "duo-sidebar-bg"
+  expect layout "duo-sidebar-bg" bottom == layout "app" bottom within 1
