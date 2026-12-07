@@ -579,7 +579,7 @@ component App
 
           // Primary chat detail column
           column flex=1 min-width=0 height="100%" position="relative" box-sizing="border-box" padding-top=safeTop padding-left=(showSidebar ? chatLeftPad : safeLeft) padding-right=safeRight padding-bottom=safeBottom
-            // Minimal ChatGPT top header
+            // Minimal ExactGPT top header
             row height=52 align-items="center" justify-content="space-between" padding-left=(isWide ? 20 : 14) padding-right=(isWide ? 20 : 14) flex-shrink=0
               row align-items="center" gap=10
                 if isWide and not sidebarOpen
@@ -590,7 +590,7 @@ component App
                     image "symbol:sparkles" font-size="min(0.9375rem, 20px)" aria-hidden=true
                     text "Upgrade" font-size="min(0.9375rem, 20px)" font-weight=600 color="color.upgrade-text"
                 else
-                  text "ChatGPT" font-size="min(1.125rem, 24px)" font-weight=600 color="color.text" letter-spacing="-0.3px"
+                  text "ExactGPT" font-size="min(1.125rem, 24px)" font-weight=600 color="color.text" letter-spacing="-0.3px"
               row align-items="center" gap=8
                 if messages.length > 0
                   button appearance="none" press=clearThread aria-label="Clear thread" testId="clear-thread" height=34 padding-left=12 padding-right=12 border-radius=17 -exact-hit-slop="5px 0px" backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text-secondary"
