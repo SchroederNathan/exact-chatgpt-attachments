@@ -32,6 +32,11 @@
         "finding": "overlap",
         "node": "photo-cell-*",
         "why": "Floating Liquid Glass sheet-bar controls intentionally sit over the scrollable photo grid, which has 92pt bottom padding so every cell scrolls clear."
+      },
+      {
+        "finding": "target",
+        "node": "chat-row-*",
+        "why": "The sidebar scrollview intentionally overflows underneath the software keyboard and pads its scroll content by keyboardHeight + 12pt so every 44pt chat row scrolls fully clear above the keyboard."
       }
     ]
   }
