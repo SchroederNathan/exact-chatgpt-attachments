@@ -104,6 +104,7 @@ component App
   derive fullHeight = viewport.height
   derive isLandscapeWide = isWide and fullHeight < 760
   derive isShortLandscape = not isWide and fullHeight < 520
+  derive hasSoftwareKeyboard = viewport.keyboardHeight >= 120
 
   derive safeTop = "max(env(-exact-safe-area-corners-inset-top), var(--exact-safe-area-inset-top))"
   derive safeRight = "max(env(-exact-safe-area-corners-inset-right), var(--exact-safe-area-inset-right))"
@@ -144,7 +145,8 @@ component App
   derive menuHeight = isLaptopFold ? min(354, max(280, laptopTopLimit - 68)) : 354
   derive menuLeft = paneMinX
   derive rawMenuTop = effAnchorY + 7 - 177
-  derive menuTop = isLandscapeWide ? clampNum(98, 64, max(64, fullHeight - menuHeight - 120)) : (isLaptopFold ? 56 : (isShortLandscape ? clampNum(round((fullHeight - menuHeight) / 2), 16, max(16, fullHeight - menuHeight - 16)) : clampNum(rawMenuTop, 56, max(56, fullHeight - menuHeight - 12))))
+  derive menuTopMin = min(56, max(16, fullHeight - menuHeight - 16))
+  derive menuTop = (isLandscapeWide and hasSoftwareKeyboard) ? clampNum(98, menuTopMin, max(menuTopMin, fullHeight - menuHeight - 120)) : (isLaptopFold ? 56 : (isShortLandscape ? clampNum(round((fullHeight - menuHeight) / 2), 16, max(16, fullHeight - menuHeight - 16)) : clampNum(rawMenuTop, menuTopMin, max(menuTopMin, fullHeight - menuHeight - 12))))
 
   // Photos grid rect: compact iPhone full-bleed minus 12pt gutters; Duo unfolded aligned cleanly to chat detail pane (never overlapping sidebar)
   derive compactPhotosWidth = viewport.width > 500 ? min(440, viewport.width - 24) : max(280, viewport.width - 24)
@@ -157,11 +159,12 @@ component App
   derive photosLeft = isBookFold ? paneMinX : (isWide ? (showSidebar ? paneMinX : round((viewport.width - photosWidth) / 2)) : compactPhotosLeft)
   derive photosTop = isWide ? clampNum(fullHeight - photosHeight - 18, 56, max(56, fullHeight - photosHeight - 12)) : compactPhotosTop
 
-  // Camera sheet rect: compact iPhone matches grid footprint; Duo unfolded / short landscape / laptop fold uses crisp 3:4 portrait card aligned cleanly with chat pane
+  // Camera sheet rect: compact iPhone matches grid footprint; Duo unfolded / short landscape / laptop fold uses crisp 3:4 portrait card aligned with menu X and vertically centered
   derive cameraWidth = (isLandscapeWide or isShortLandscape or isLaptopFold) ? min(315, paneMaxWidth) : photosWidth
   derive cameraHeight = isLandscapeWide ? min(420, max(320, fullHeight - 120)) : (isLaptopFold ? max(280, min(390, laptopTopLimit - 56)) : (isShortLandscape ? max(300, min(420, fullHeight - 32)) : photosHeight))
-  derive cameraLeft = isBookFold ? paneMinX : (isLandscapeWide ? (showSidebar ? paneMinX : round((viewport.width - cameraWidth) / 2)) : ((isShortLandscape or isLaptopFold) ? round((viewport.width - cameraWidth) / 2) : photosLeft))
-  derive cameraTop = isLandscapeWide ? clampNum(fullHeight - cameraHeight - 24, 56, max(56, fullHeight - cameraHeight - 16)) : (isLaptopFold ? 56 : (isShortLandscape ? round((fullHeight - cameraHeight) / 2) : photosTop))
+  derive cameraLeft = (isBookFold or isLandscapeWide) ? clampNum(paneMinX, 12, max(12, viewport.width - cameraWidth - 12)) : ((isShortLandscape or isLaptopFold) ? round((viewport.width - cameraWidth) / 2) : photosLeft)
+  derive cameraTopMin = min(56, max(16, round((fullHeight - cameraHeight) / 2)))
+  derive cameraTop = isLandscapeWide ? clampNum(round((fullHeight - cameraHeight) / 2), cameraTopMin, max(cameraTopMin, fullHeight - cameraHeight - 16)) : (isLaptopFold ? 56 : (isShortLandscape ? round((fullHeight - cameraHeight) / 2) : photosTop))
 
   derive isWellState = panelMode == "closed" or panelMode == "well" or panelClosing
   derive panelWidth = isWellState ? 34 : (panelMode == "photos" ? photosWidth : (panelMode == "camera" ? cameraWidth : menuWidth))
@@ -346,7 +349,8 @@ component App
     liftedIds = []
     camLifted = false
     hidePopover("attachment-sheet")
-    focus("composer-input")
+    if anchorKeyboardH > 0
+      focus("composer-input")
 
   action onPopoverToggle(e: ToggleEvent)
     if e.newState == "closed" and panelMode != "closed"

@@ -87,3 +87,92 @@ test "camera sheet unfolds options, toggles flip and flash, and captures into co
   clock settle
   expect state panelMode == "closed"
   expect tree has "composer-thumb-0"
+
+test "wide landscape anchors menu to bottom when keyboard is closed and centers camera vertically" on web
+  size 951x669
+  prefer permission.camera granted
+  clock data
+  tap "plus-btn"
+  clock +70
+  clock settle
+  expect state panelMode == "menu"
+  expect layout "panel-shell" left == layout "composer-bar" left within 1
+  expect layout "panel-shell" top == 303 within 1
+  expect layout "panel-shell" bottom == 657 within 1
+
+  tap "menu-camera"
+  clock +200
+  clock data
+  clock settle
+  expect state panelMode == "camera"
+  expect layout "panel-shell" left == layout "composer-bar" left within 1
+  expect layout "panel-shell" top == 125 within 1
+  expect layout "panel-shell" centerY == 334.5 within 1.5
+
+  tap "sheet-back"
+  clock +80
+  clock settle
+  keyboard height 264
+  clock settle
+  expect state panelMode == "menu"
+  expect layout "panel-shell" top == 98 within 1
+
+  tap "menu-camera"
+  clock +200
+  clock data
+  clock settle
+  expect state panelMode == "camera"
+  expect layout "panel-shell" left == layout "composer-bar" left within 1
+  expect layout "panel-shell" top == 125 within 1
+  expect layout "panel-shell" centerY == 334.5 within 1.5
+
+  tap "sheet-back"
+  clock +80
+  clock settle
+  expect state panelMode == "menu"
+  tap "menu-files"
+  clock +300
+  clock settle
+  expect state panelMode == "closed"
+
+  keyboard height 0
+  tap "sidebar-collapse"
+  clock settle
+  tap "plus-btn"
+  clock +70
+  clock settle
+  expect state panelMode == "menu"
+  expect layout "panel-shell" left == layout "composer-bar" left within 1
+  expect layout "panel-shell" top == 303 within 1
+
+  tap "menu-camera"
+  clock +200
+  clock data
+  clock settle
+  expect state panelMode == "camera"
+  expect layout "panel-shell" left == layout "composer-bar" left within 1
+  expect layout "panel-shell" top == 125 within 1
+  expect layout "panel-shell" centerY == 334.5 within 1.5
+
+  tap "sheet-back"
+  clock +80
+  clock settle
+  tap "menu-files"
+  clock +300
+  clock settle
+  expect state panelMode == "closed"
+
+test "compact portrait anchors menu to bottom when keyboard is closed" on web
+  size 402x874
+  clock data
+  tap "plus-btn"
+  clock +70
+  clock settle
+  expect state panelMode == "menu"
+  expect layout "panel-shell" top == 508 within 1
+  expect layout "panel-shell" bottom == 862 within 1
+
+  tap "menu-files"
+  clock +300
+  clock settle
+  expect state panelMode == "closed"
