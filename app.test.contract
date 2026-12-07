@@ -176,3 +176,26 @@ test "compact portrait anchors menu to bottom when keyboard is closed" on web
   clock +300
   clock settle
   expect state panelMode == "closed"
+
+test "sidebar and scrollview span full viewport height and unmount on collapse" on web
+  size 951x669
+  clock data
+  expect layout "duo-sidebar" top == 0 within 1
+  expect layout "duo-sidebar" bottom == layout "app" bottom within 1
+  expect layout "duo-sidebar-scroll" bottom == layout "app" bottom within 1
+  keyboard height 264
+  clock settle
+  expect layout "duo-sidebar" top == 0 within 1
+  expect layout "duo-sidebar" bottom == layout "app" bottom within 1
+  expect layout "duo-sidebar-scroll" bottom == layout "app" bottom within 1
+  keyboard height 0
+  tap "sidebar-collapse"
+  clock settle
+  expect tree missing "duo-sidebar"
+  expect tree missing "duo-sidebar-scroll"
+  tap "sidebar-expand"
+  clock settle
+  expect tree has "duo-sidebar"
+  expect tree has "duo-sidebar-scroll"
+  expect layout "duo-sidebar" bottom == layout "app" bottom within 1
+  expect layout "duo-sidebar-scroll" bottom == layout "app" bottom within 1

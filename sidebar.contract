@@ -17,7 +17,7 @@ component ChatSidebar
     onToggleSidebar: action
     onNewChat: action
   view
-    column width=widthExpr height="100%" flex-shrink=0 background-color="color.sidebar" border-right="-exact-hairline solid color.divider" box-sizing="border-box" padding-top=padTop padding-left=padLeft padding-right=padRight padding-bottom=padBottom testId="duo-sidebar"
+    column width=widthExpr height="100lvh" flex-shrink=0 background-color="color.sidebar" border-right="-exact-hairline solid color.divider" box-sizing="border-box" padding-top=padTop padding-left=padLeft padding-right=padRight testId="duo-sidebar"
       row align-items="center" justify-content="space-between" padding="10px 14px 12px 18px"
         text "ExactGPT" font-size="min(1.25rem, 26px)" font-weight=600 color="color.text" letter-spacing="-0.3px"
         button appearance="none" press=onToggleSidebar aria-label="Collapse sidebar" testId="sidebar-collapse" width=36 height=36 border-radius=18 -exact-hit-slop="4px" backgroundMaterial="glass-clear" glassInteractive=true display="flex" align-items="center" justify-content="center" color="color.text"
@@ -29,8 +29,8 @@ component ChatSidebar
         SidebarNavRow(symbol="symbol:adjust", label="Customize", active=false, onPress=onNewChat, testId="nav-customize")
         SidebarNavRow(symbol="symbol:layers", label="Explore", active=false, onPress=onNewChat, testId="nav-explore")
       box height=1 margin="12px 18px" background-color="color.divider"
-      scroll flex=1 min-height=0 padding="4px 10px"
-        column gap=2
+      scroll flex=1 min-height=0 overflow-x="hidden" scrollbar-width="none" padding="4px 10px 0px 10px" testId="duo-sidebar-scroll"
+        column gap=2 padding-bottom=padBottom
           for c in chats key=c.id
             if c.id != "new"
               button appearance="none" press=onSelectChat(c.id) testId=`chat-row-${c.id}` width="100%" min-height=44 box-sizing="border-box" padding="10px 12px" border-radius=12 background-color=(activeChatId == c.id ? "color.surface-raised" : "transparent") display="flex" align-items="center" text-align="left"

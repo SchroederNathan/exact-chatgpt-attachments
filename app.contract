@@ -110,6 +110,7 @@ component App
   derive safeRight = "max(env(-exact-safe-area-corners-inset-right), var(--exact-safe-area-inset-right))"
   derive safeLeft = "max(env(-exact-safe-area-corners-inset-left), var(--exact-safe-area-inset-left))"
   derive safeBottom = viewport.keyboardHeight > 0 ? "12px" : "max(12px, var(--exact-safe-area-inset-bottom))"
+  derive sidebarScrollBottom = viewport.keyboardHeight > 0 ? `${round(viewport.keyboardHeight) + 12}px` : "max(12px, var(--exact-safe-area-inset-bottom))"
 
   derive sidebarWidth = isBookFold ? "env(viewport-segment-width 0 0)" : "308px"
   derive chatLeftPad = isBookFold ? "20px" : "0px"
@@ -575,7 +576,7 @@ component App
       for e in stack(nav) key=e.id
         row navigationKey=`${e.id}` navigationBar="none" -exact-safe-area="none" position="absolute" inset=0 width="100%" height="100%" background-color="color.background"
           if showSidebar
-            ChatSidebar(chats=chats, activeChatId=activeChatId, widthExpr=sidebarWidth, padTop=safeTop, padLeft=safeLeft, padRight=sidebarRightPad, padBottom=safeBottom, onSelectChat=selectChat, onToggleSidebar=toggleSidebar, onNewChat=startNewChat)
+            ChatSidebar(chats=chats, activeChatId=activeChatId, widthExpr=sidebarWidth, padTop=safeTop, padLeft=safeLeft, padRight=sidebarRightPad, padBottom=sidebarScrollBottom, onSelectChat=selectChat, onToggleSidebar=toggleSidebar, onNewChat=startNewChat)
 
           // Primary chat detail column
           column flex=1 min-width=0 height="100%" position="relative" box-sizing="border-box" padding-top=safeTop padding-left=(showSidebar ? chatLeftPad : safeLeft) padding-right=safeRight padding-bottom=safeBottom
