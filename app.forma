@@ -22,8 +22,8 @@ theme
   color.bubble-user = #2a2a2d  scheme=fixed
   color.bubble-assistant = #151517  scheme=fixed
 
-  glass.panel = rgb(30 30 30 / 0.58)  scheme=fixed
-  glass.composer = rgb(29 29 29 / 0.65)  scheme=fixed
+  glass.panel = rgb(255 255 255 / 0.05)  scheme=fixed
+  glass.composer = rgb(29 29 29 / 0.48)  scheme=fixed
   glass.control = rgb(0 0 0 / 0.31)  scheme=fixed
   glass.accent = rgb(5 109 231 / 0.88)  scheme=fixed
   glass.upgrade = rgb(32 40 54 / 0.72)  scheme=fixed

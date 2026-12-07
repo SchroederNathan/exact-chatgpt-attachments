@@ -146,22 +146,22 @@ component App
   derive rawMenuTop = effAnchorY + 7 - 177
   derive menuTop = isLandscapeWide ? clampNum(98, 64, max(64, fullHeight - menuHeight - 120)) : (isLaptopFold ? 56 : (isShortLandscape ? clampNum(round((fullHeight - menuHeight) / 2), 16, max(16, fullHeight - menuHeight - 16)) : clampNum(rawMenuTop, 56, max(56, fullHeight - menuHeight - 12))))
 
-  // Photos grid rect: compact iPhone full-bleed minus 12pt gutters; Duo unfolded centered 418x558 floating sheet
+  // Photos grid rect: compact iPhone full-bleed minus 12pt gutters; Duo unfolded aligned cleanly to chat detail pane (never overlapping sidebar)
   derive compactPhotosWidth = viewport.width > 500 ? min(440, viewport.width - 24) : max(280, viewport.width - 24)
   derive compactPhotosLeft = viewport.width > 500 ? round((viewport.width - compactPhotosWidth) / 2) : 12
   derive compactPhotosTop = isLaptopFold ? 56 : (isShortLandscape ? 16 : min(menuTop, max(56, fullHeight - 534)))
   derive compactPhotosHeight = isLaptopFold ? max(280, min(390, laptopTopLimit - 56)) : (isShortLandscape ? max(300, fullHeight - 32) : max(354, fullHeight - compactPhotosTop - 12))
 
-  derive photosWidth = isWide ? min(418, paneMaxWidth) : compactPhotosWidth
-  derive photosHeight = isWide ? min(558, max(360, fullHeight - 96)) : compactPhotosHeight
-  derive photosLeft = isBookFold ? paneMinX : (isWide ? round((viewport.width - photosWidth) / 2) : compactPhotosLeft)
-  derive photosTop = isWide ? clampNum(fullHeight - photosHeight - 14, 56, max(56, fullHeight - photosHeight - 12)) : compactPhotosTop
+  derive photosWidth = isWide ? min(showSidebar ? 378 : 418, paneMaxWidth) : compactPhotosWidth
+  derive photosHeight = isWide ? min(550, max(360, fullHeight - 104)) : compactPhotosHeight
+  derive photosLeft = isBookFold ? paneMinX : (isWide ? (showSidebar ? paneMinX : round((viewport.width - photosWidth) / 2)) : compactPhotosLeft)
+  derive photosTop = isWide ? clampNum(fullHeight - photosHeight - 18, 56, max(56, fullHeight - photosHeight - 12)) : compactPhotosTop
 
-  // Camera sheet rect: compact iPhone matches grid footprint; Duo unfolded / short landscape / laptop fold uses crisp 3:4 portrait card
+  // Camera sheet rect: compact iPhone matches grid footprint; Duo unfolded / short landscape / laptop fold uses crisp 3:4 portrait card aligned cleanly with chat pane
   derive cameraWidth = (isLandscapeWide or isShortLandscape or isLaptopFold) ? min(315, paneMaxWidth) : photosWidth
   derive cameraHeight = isLandscapeWide ? min(420, max(320, fullHeight - 120)) : (isLaptopFold ? max(280, min(390, laptopTopLimit - 56)) : (isShortLandscape ? max(300, min(420, fullHeight - 32)) : photosHeight))
-  derive cameraLeft = isBookFold ? paneMinX : (isLandscapeWide ? clampNum(effComposerLeft - 36, 12, max(12, viewport.width - cameraWidth - 12)) : ((isShortLandscape or isLaptopFold) ? round((viewport.width - cameraWidth) / 2) : photosLeft))
-  derive cameraTop = isLandscapeWide ? clampNum(round((fullHeight - cameraHeight) / 2) + 18, 56, max(56, fullHeight - cameraHeight - 20)) : (isLaptopFold ? 56 : (isShortLandscape ? round((fullHeight - cameraHeight) / 2) : photosTop))
+  derive cameraLeft = isBookFold ? paneMinX : (isLandscapeWide ? (showSidebar ? paneMinX : round((viewport.width - cameraWidth) / 2)) : ((isShortLandscape or isLaptopFold) ? round((viewport.width - cameraWidth) / 2) : photosLeft))
+  derive cameraTop = isLandscapeWide ? clampNum(fullHeight - cameraHeight - 24, 56, max(56, fullHeight - cameraHeight - 16)) : (isLaptopFold ? 56 : (isShortLandscape ? round((fullHeight - cameraHeight) / 2) : photosTop))
 
   derive isWellState = panelMode == "closed" or panelMode == "well" or panelClosing
   derive panelWidth = isWellState ? 34 : (panelMode == "photos" ? photosWidth : (panelMode == "camera" ? cameraWidth : menuWidth))
@@ -176,36 +176,36 @@ component App
   derive isFlying = panelClosing and (liftedIds.length > 0 or camLifted)
   derive displayedAttachments = attachments.length > 0 ? attachments : retainedAttachments
 
-  // Tasks for + lead-in/return, spring expansion from + circle, sheet bar reveal, blur pulse, strip retention, and close settlement
+  // Tasks tuned to stiffness=700 springs (~4-5 frames at 30fps matching rnmotion.dev and ChatGPT Duo)
   task leadOpen when plusLeadPending
-    after(30, mountWell)
+    after(14, mountWell)
 
   task leadReturnPlus when plusReturnPending
-    after(30, returnPlus)
+    after(20, returnPlus)
 
   task expandWell when openingWell
-    after(28, arriveMenu)
+    after(18, arriveMenu)
 
   task revealBar when sheetBarPending
-    after(100, showSheetBar)
+    after(65, showSheetBar)
 
   task openCamStream when cameraOpenPending
-    after(180, startCameraStream)
+    after(140, startCameraStream)
 
   task clearBlur when blurPulse
-    after(60, endBlur)
+    after(55, endBlur)
 
   task hideClosingGlass when panelClosing and not panelGlassHidden
-    after(260, hidePanelGlass)
+    after(165, hidePanelGlass)
 
   task closeSettleFlight when panelClosing and isFlying
-    after(380, finishClose)
+    after(240, finishClose)
 
   task closeSettleDismiss when panelClosing and not isFlying
-    after(275, finishClose)
+    after(185, finishClose)
 
   task clearRetained when clearingStrip
-    after(340, finishStripClose)
+    after(220, finishStripClose)
 
   action editDraft(v: string)
     draft = v
@@ -326,7 +326,7 @@ component App
       else
         panelClosing = true
         panelGlassHidden = false
-        blurPulse = true
+        blurPulse = false
         plusReturnPending = true
 
   action finishClose
@@ -457,7 +457,7 @@ component App
       else
         panelClosing = true
         panelGlassHidden = false
-        blurPulse = true
+        blurPulse = false
         plusReturnPending = true
 
   action onCapture
@@ -482,7 +482,7 @@ component App
       else
         panelClosing = true
         panelGlassHidden = false
-        blurPulse = true
+        blurPulse = false
         plusReturnPending = true
 
   action onCamCaptured
@@ -507,7 +507,7 @@ component App
         else
           panelClosing = true
           panelGlassHidden = false
-          blurPulse = true
+          blurPulse = false
           plusReturnPending = true
       case none
         camLifted = false
