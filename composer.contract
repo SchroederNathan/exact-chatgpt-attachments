@@ -1,4 +1,4 @@
-// ChatGPT composer bar with rising attachment strip, + morph anchor, and suggestion rows.
+// ExactGPT composer bar with rising attachment strip, + morph anchor, and suggestion rows.
 
 shape PhotoItem
   id: string
@@ -72,7 +72,7 @@ component ComposerBar
             box display="flex" align-items="center" justify-content="center" opacity=(plusHidden ? 0 : 1) translate=(plusHidden ? "16px 0px" : "0px 0px") transition=(reducedMotion ? "none" : (plusHidden ? "translate -exact-spring(700, 42.4, 1), opacity 95ms ease-out" : "translate -exact-spring(700, 53.0, 1), opacity 100ms ease-out"))
               image "symbol:icon.plus" width=20 height=20 aria-hidden=true
 
-          input id="composer-input" appearance="none" value=draft input=onDraftChange submit=onSend autofocus=true placeholder="Ask ChatGPT" aria-label="Ask ChatGPT" testId="composer-input" flex=1 min-width=0 height=44 font-size="min(1.0625rem, 20px)" color="color.text" border="none" background-color="transparent" outline="none"
+          input id="composer-input" appearance="none" value=draft input=onDraftChange submit=onSend autofocus=true placeholder="Ask ExactGPT" aria-label="Ask ExactGPT" testId="composer-input" flex=1 min-width=0 height=44 font-size="min(1.0625rem, 20px)" color="color.text" border="none" background-color="transparent" outline="none"
 
           button appearance="none" press=onPickSuggestion("Describe the attached photo") retainFocus=true aria-label="Dictate" testId="mic-btn" width=44 height=44 border-radius=22 margin-right=3 display="flex" align-items="center" justify-content="center" color="color.text" flex-shrink=0
             image "symbol:icon.mic" width=20 height=20 aria-hidden=true

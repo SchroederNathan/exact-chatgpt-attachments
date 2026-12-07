@@ -16,15 +16,15 @@
     }
   },
   "$schema": ".exact/checkout/scripts/app.schema.json",
-  "name": "ChatGPT Attachments",
-  "short_name": "ChatGPT",
+  "name": "ExactGPT Attachments",
+  "short_name": "ExactGPT",
   "id": "com.nathanschroeder.chatgpt-attachments",
   "start_url": "/",
   "display": "standalone",
   "userInterfaceStyle": "dark",
   "app": {
     "id": "com.nathanschroeder.chatgpt-attachments",
-    "name": "ChatGPT Attachments"
+    "name": "ExactGPT Attachments"
   },
   "verify": {
     "accept": [
